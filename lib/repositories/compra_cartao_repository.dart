@@ -57,6 +57,43 @@ class CompraCartaoRepository {
         .toList();
   }
 
+
+  // Histórico do cartão, opcionalmente restrito à competência da fatura.
+  Future<List<CompraCartaoModel>> listarPorCartao({
+    required int cartaoId,
+    int? ano,
+    int? mes,
+  }) async {
+    if (cartaoId <= 0 || (ano == null) != (mes == null) ||
+        (ano != null && (ano < 1 || ano > 9999)) ||
+        (mes != null && (mes < 1 || mes > 12))) {
+      throw ArgumentError('Cartão ou período inválido.');
+    }
+    final db = await _obterBanco();
+    final argumentos = <Object>[cartaoId];
+    var filtro = '';
+    if (ano != null && mes != null) {
+      final competencia = '${ano.toString().padLeft(4, '0')}-'
+          '${mes.toString().padLeft(2, '0')}';
+      filtro = '''
+        AND EXISTS (
+          SELECT 1 FROM parcela_cartao p
+          JOIN fatura f ON f.id = p.fatura_id
+          WHERE p.compra_cartao_id = c.id
+            AND f.cartao_id = c.cartao_id
+            AND f.mes_referencia = ?
+        )
+      ''';
+      argumentos.add(competencia);
+    }
+    final registros = await db.rawQuery('''
+      SELECT c.* FROM compra_cartao c
+      WHERE c.cartao_id = ? $filtro
+      ORDER BY c.data_compra DESC, c.id DESC
+    ''', argumentos);
+    return registros.map(CompraCartaoModel.fromMap).toList();
+  }
+
   // Busca uma compra pelo seu identificador.
   Future<CompraCartaoModel?> buscarPorId(int id) async {
     final db = await _obterBanco();
