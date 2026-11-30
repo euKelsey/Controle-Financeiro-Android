@@ -4,6 +4,7 @@ import '../models/cartao_model.dart';
 import '../models/compra_cartao_model.dart';
 import '../repositories/fatura_repository.dart';
 import '../services/compra_cartao_service.dart';
+import '../services/cartao_service.dart';
 import '../services/fatura_service.dart';
 import '../theme/app_theme.dart';
 import 'compra_cartao_form_screen.dart';
@@ -11,10 +12,12 @@ import 'compra_cartao_form_screen.dart';
 typedef _DadosCartao = ({
   List<({CompraCartaoModel compra, bool editavel})> compras,
   List<FaturaResumoDashboard> faturas,
+  LimiteCartao limites,
 });
 
 class CartaoDetalhesScreen extends StatefulWidget {
   final CartaoModel cartao;
+  final CartaoService cartaoService;
   final CompraCartaoService compraService;
   final FaturaService faturaService;
   final int anoInicial;
@@ -23,6 +26,7 @@ class CartaoDetalhesScreen extends StatefulWidget {
   const CartaoDetalhesScreen({
     super.key,
     required this.cartao,
+    required this.cartaoService,
     required this.compraService,
     required this.faturaService,
     required this.anoInicial,
@@ -69,6 +73,7 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
           (compra: compra, editavel: await widget.compraService.podeAlterarCompra(compra.id!)),
       ],
       faturas: faturas,
+      limites: await widget.cartaoService.obterLimites(id),
     );
   }
 
@@ -220,9 +225,12 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
     }
   }
 
-  Widget _resumoCartao() {
+  Widget _resumoCartao(LimiteCartao limites) {
     final cartao = widget.cartao;
     final tema = Theme.of(context);
+    final proporcao = limites.total > 0
+        ? (limites.utilizado / limites.total).clamp(0.0, 1.0).toDouble()
+        : (limites.utilizado > 0 ? 1.0 : 0.0);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -238,8 +246,61 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
                     ? AppTheme.corReceita(context) : tema.colorScheme.onSurfaceVariant)),
             ]),
             const SizedBox(height: 16),
-            const Text('Limite total'),
-            Text(_moeda(cartao.limiteTotal), style: tema.textTheme.headlineMedium),
+            const Text('Limite disponível'),
+            Text(
+              _moeda(limites.disponivel),
+              key: const ValueKey('limite-disponivel'),
+              style: tema.textTheme.headlineMedium?.copyWith(
+                color: limites.disponivel < 0
+                    ? AppTheme.corDespesa(context) : AppTheme.corReceita(context),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: proporcao,
+                minHeight: 10,
+                color: AppTheme.corDespesa(context),
+                backgroundColor: tema.colorScheme.surfaceContainerHighest,
+                semanticsLabel: 'Utilização do limite',
+                semanticsValue: '${(proporcao * 100).round()}%',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Limite utilizado'),
+                    Text(_moeda(limites.utilizado),
+                      key: const ValueKey('limite-utilizado'),
+                      style: tema.textTheme.titleMedium?.copyWith(
+                        color: AppTheme.corDespesa(context),
+                      ),
+                    ),
+                  ],
+                )),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text('Limite total'),
+                    Text(_moeda(limites.total),
+                      key: const ValueKey('limite-total'),
+                      style: tema.textTheme.titleMedium),
+                  ],
+                )),
+              ],
+            ),
+            if (limites.disponivel < 0) ...[
+              const SizedBox(height: 8),
+              Text('Limite excedido', style: TextStyle(color: AppTheme.corDespesa(context))),
+            ],
+            const SizedBox(height: 8),
+            Text('Limites consideram todas as faturas não pagas.',
+              style: tema.textTheme.bodySmall),
             const Divider(),
             Row(children: [
               Expanded(child: Text('Fechamento: dia ${cartao.diaFechamento}')),
@@ -319,7 +380,7 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    _resumoCartao(),
+                    _resumoCartao(dados.limites),
                     const SizedBox(height: 16),
                     _filtroPeriodo(),
                     const SizedBox(height: 20),
