@@ -85,6 +85,18 @@ class DashboardService {
     return _lancamentoRepository.listarDetalhesReceitas(ano: ano, mes: mes);
   }
 
+
+  Future<List<DetalheFinanceiroMensal>> listarDetalhesDespesas({
+    required int ano,
+    required int mes,
+  }) async {
+    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+      throw ArgumentError('Período inválido.');
+    }
+    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    return _lancamentoRepository.listarDetalhesDespesas(ano: ano, mes: mes);
+  }
+
   // Obtém o resumo de um mês específico.
   Future<({int receitas, int despesas, int saldoPrevisto})> obterResumoMensal({
     required int ano,
