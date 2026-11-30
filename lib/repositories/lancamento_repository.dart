@@ -223,6 +223,38 @@ class LancamentoRepository {
   }
 
 
+
+  // Itens que compõem o resumo financeiro, sem incluir cancelados.
+  // As receitas seguem a data prevista, assim como o resumo mensal.
+  Future<List<({String descricao, String? categoria, String data, int valor, String origem, String status})>>
+      listarDetalhesReceitas({required int ano, required int mes}) async {
+    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+      throw ArgumentError('Período inválido.');
+    }
+    final inicio = '${ano.toString().padLeft(4, '0')}-${mes.toString().padLeft(2, '0')}-01';
+    final proximo = DateTime.utc(ano, mes + 1);
+    final fim = '${proximo.year.toString().padLeft(4, '0')}-${proximo.month.toString().padLeft(2, '0')}-01';
+    final db = await _obterBanco();
+    final registros = await db.rawQuery('''
+      SELECT l.descricao, c.nome AS categoria, l.data_prevista AS data,
+             l.valor_previsto AS valor, l.origem, l.status
+      FROM lancamento l
+      LEFT JOIN categoria c ON c.id = l.categoria_id
+      WHERE l.data_prevista >= ? AND l.data_prevista < ?
+        AND l.tipo = 'RECEITA' AND l.origem <> 'FATURA'
+        AND l.status IN ('PENDENTE', 'EFETIVADO')
+      ORDER BY l.data_prevista ASC, l.id ASC
+    ''', [inicio, fim]);
+    return registros.map((r) => (
+      descricao: r['descricao'] as String,
+      categoria: r['categoria'] as String?,
+      data: r['data'] as String,
+      valor: r['valor'] as int,
+      origem: r['origem'] as String,
+      status: r['status'] as String,
+    )).toList();
+  }
+
   // Consulta os proximos lancamentos pendentes,
   // ordenados pela data de vencimento.
   Future<List<LancamentoModel>> listarProximosVencimentos({
