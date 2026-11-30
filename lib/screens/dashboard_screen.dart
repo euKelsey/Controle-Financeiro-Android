@@ -1,4 +1,5 @@
 import 'dashboard_anual_view.dart';
+import 'dashboard_detalhes_screen.dart';
 import '../repositories/recorrencia_repository.dart';
 import 'package:flutter/material.dart';
 
@@ -437,6 +438,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           icone: Icons.south_west_rounded,
                           cor: AppTheme.corReceita(context),
                           valor: resumo.receitas,
+                          onTap: () => _abrirDetalhes(receita: true),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -447,6 +449,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           icone: Icons.north_east_rounded,
                           cor: AppTheme.corDespesa(context),
                           valor: resumo.despesas,
+                          onTap: () => _abrirDetalhes(receita: false),
                         ),
                       ),
                     ],
@@ -786,22 +789,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Future<void> _abrirDetalhes({required bool receita}) async {
+    final ano = _anoSelecionado;
+    final mes = _mesSelecionado;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DashboardDetalhesScreen(
+          ano: ano,
+          mes: mes,
+          receita: receita,
+          consultar: () => receita
+              ? _service.listarDetalhesReceitas(ano: ano, mes: mes)
+              : _service.listarDetalhesDespesas(ano: ano, mes: mes),
+        ),
+      ),
+    );
+    if (mounted) {
+      _atualizarResumo();
+    }
+  }
+
   Widget _cartaoFinanceiro(
     BuildContext context, {
     required String titulo,
     required IconData icone,
     required Color cor,
     required int valor,
+    required VoidCallback onTap,
   }) {
     final textos = Theme.of(context).textTheme;
 
     return Card(
       key: ValueKey('resumo-$titulo'),
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
@@ -809,6 +839,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icone, color: cor, size: 22),
+            ),
+                Icon(Icons.chevron_right_rounded, color: cor),
+              ],
             ),
             const SizedBox(height: 16),
             Text(titulo, style: textos.bodyMedium),
@@ -825,6 +858,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
