@@ -269,7 +269,7 @@ class LancamentoRepository {
     final competencia = inicio.substring(0, 7);
     final db = await _obterBanco();
     final registros = await db.rawQuery('''
-      SELECT l.descricao, c.nome AS categoria, l.data_prevista AS data,
+      SELECT l.descricao AS descricao, c.nome AS categoria, l.data_prevista AS data,
              l.valor_previsto AS valor, l.origem, l.status
       FROM lancamento l
       LEFT JOIN categoria c ON c.id = l.categoria_id
@@ -303,7 +303,7 @@ class LancamentoRepository {
           SELECT 1 FROM lancamento l WHERE l.fatura_id = f.id
         )
       GROUP BY f.id, ca.nome, f.data_vencimento, f.status
-      ORDER BY data ASC, descricao ASC
+      ORDER BY 3 ASC, 1 ASC
     ''', [inicio, fim, competencia, competencia]);
     return registros.map((r) => (
       descricao: r['descricao'] as String,
