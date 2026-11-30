@@ -36,20 +36,32 @@ class CartaoDetalhesScreen extends StatefulWidget {
 class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
   late Future<_DadosCartao> _dados;
   bool _ocupado = false;
+  bool _historicoCompleto = false;
+  late int _ano;
+  late int _mes;
+
+  static const _meses = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ];
 
   @override
   void initState() {
     super.initState();
+    _ano = widget.anoInicial;
+    _mes = widget.mesInicial;
     _dados = _consultar();
   }
 
   Future<_DadosCartao> _consultar() async {
     final id = widget.cartao.id!;
+    final ano = _historicoCompleto ? null : _ano;
+    final mes = _historicoCompleto ? null : _mes;
     final compras = await widget.compraService.listarComprasPorCartao(
-      cartaoId: id, ano: widget.anoInicial, mes: widget.mesInicial,
+      cartaoId: id, ano: ano, mes: mes,
     );
     final faturas = await widget.faturaService.listarResumoPorCartao(
-      cartaoId: id, ano: widget.anoInicial, mes: widget.mesInicial,
+      cartaoId: id, ano: ano, mes: mes,
     );
     return (
       compras: [
@@ -67,6 +79,82 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
     } catch (_) {
       // O FutureBuilder apresenta o erro.
     }
+  }
+
+  void _mudarMes(int deslocamento) {
+    final novo = DateTime(_ano, _mes + deslocamento);
+    if (novo.year < 1 || novo.year > 9999) return;
+    setState(() {
+      _ano = novo.year;
+      _mes = novo.month;
+      _dados = _consultar();
+    });
+  }
+
+  void _voltarMesAtual() {
+    final hoje = DateTime.now();
+    setState(() {
+      _ano = hoje.year;
+      _mes = hoje.month;
+      _historicoCompleto = false;
+      _dados = _consultar();
+    });
+  }
+
+  Widget _filtroPeriodo() {
+    final hoje = DateTime.now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Por mês')),
+            ButtonSegment(value: true, label: Text('Histórico completo')),
+          ],
+          selected: {_historicoCompleto},
+          onSelectionChanged: _ocupado ? null : (valores) {
+            setState(() {
+              _historicoCompleto = valores.first;
+              _dados = _consultar();
+            });
+          },
+        ),
+        if (!_historicoCompleto) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Mês anterior',
+                  onPressed: _ocupado ? null : () => _mudarMes(-1),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Expanded(
+                  child: Text(
+                    '${_meses[_mes - 1]} de $_ano',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Próximo mês',
+                  onPressed: _ocupado ? null : () => _mudarMes(1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+          ),
+          if (_ano != hoje.year || _mes != hoje.month)
+            TextButton.icon(
+              onPressed: _ocupado ? null : _voltarMesAtual,
+              icon: const Icon(Icons.today_outlined),
+              label: const Text('Voltar ao mês atual'),
+            ),
+          const SizedBox(height: 4),
+          const Text('Compras pela competência da fatura', textAlign: TextAlign.center),
+        ],
+      ],
+    );
   }
 
   String _moeda(int valor) {
@@ -165,8 +253,8 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
 
   Widget _linhaFatura(FaturaResumoDashboard fatura) => Card(
     child: ListTile(
-      title: Text('Fatura ' + fatura.mesReferencia.split('-').reversed.join('/')),
-      subtitle: Text('Vencimento: ' + _data(fatura.dataVencimento) + ' · ' + _situacao(fatura.situacaoPagamento)),
+      title: Text('Fatura ${fatura.mesReferencia.split('-').reversed.join('/')}'),
+      subtitle: Text('Vencimento: ${_data(fatura.dataVencimento)} · ${_situacao(fatura.situacaoPagamento)}'),
       trailing: Text(_moeda(fatura.valorTotal),
         style: TextStyle(color: AppTheme.corDespesa(context), fontWeight: FontWeight.bold)),
     ),
@@ -178,7 +266,7 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
       child: ListTile(
         leading: Icon(Icons.shopping_cart_outlined, color: AppTheme.corDespesa(context)),
         title: Text(compra.descricao),
-        subtitle: Text(_data(compra.dataCompra) + ' · ' + (ativa ? 'Ativa' : 'Cancelada')),
+        subtitle: Text('${_data(compra.dataCompra)} · ${ativa ? 'Ativa' : 'Cancelada'}'),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(_moeda(compra.valorTotal), style: TextStyle(
             color: ativa ? AppTheme.corDespesa(context) : Theme.of(context).colorScheme.onSurfaceVariant,
@@ -232,6 +320,8 @@ class _CartaoDetalhesScreenState extends State<CartaoDetalhesScreen> {
                 if (index == 0) {
                   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     _resumoCartao(),
+                    const SizedBox(height: 16),
+                    _filtroPeriodo(),
                     const SizedBox(height: 20),
                     Text('Faturas', style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),
