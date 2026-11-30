@@ -84,7 +84,7 @@ void main() {
       final idCompra = await compra(a.id!, fa, 'Mercado Alfa', 12345, atual);
       await compra(a.id!, fa, 'Cancelada Alfa', 2000, atual, status: 'CANCELADA');
       await compra(b.id!, fb, 'Exclusiva Beta', 7000, atual);
-      await compra(a.id!, futura, 'Compra próxima fatura', 9000, seguinte);
+      final idCompraFutura = await compra(a.id!, futura, 'Compra próxima fatura', 9000, seguinte);
 
       final mes = await compraService.listarComprasPorCartao(
         cartaoId: a.id!, ano: atual.year, mes: atual.month);
@@ -107,7 +107,13 @@ void main() {
       expect((await faturaService.listarResumoPorCartao(cartaoId: a.id!))
         .map((f) => f.id), [futura, fa]);
       expect((await faturaService.listarResumoPorCartao(cartaoId: b.id!)).single.valorTotal, 7000);
-      expect(await compraService.podeAlterarCompra(idCompra), isTrue);
+      // Fatura aberta não implica edição permitida: o fechamento
+      // precisa estar no futuro em relação à data real do aparelho.
+      final fechamentoAtual = DateTime(atual.year, atual.month, 10);
+      final hojeSemHora = DateTime(hoje.year, hoje.month, hoje.day);
+      expect(await compraService.podeAlterarCompra(idCompra),
+        fechamentoAtual.isAfter(hojeSemHora));
+      expect(await compraService.podeAlterarCompra(idCompraFutura), isTrue);
 
       await tester.pumpWidget(MaterialApp(theme: AppTheme.temaClaro,
         home: Scaffold(body: CartoesScreen(
