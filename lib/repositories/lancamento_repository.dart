@@ -255,6 +255,66 @@ class LancamentoRepository {
     )).toList();
   }
 
+
+  // Despesas comuns pela data prevista e faturas pela competência.
+  // A fatura é representada uma única vez, mesmo antes do fechamento.
+  Future<List<({String descricao, String? categoria, String data, int valor, String origem, String status})>>
+      listarDetalhesDespesas({required int ano, required int mes}) async {
+    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+      throw ArgumentError('Período inválido.');
+    }
+    final inicio = '${ano.toString().padLeft(4, '0')}-${mes.toString().padLeft(2, '0')}-01';
+    final proximo = DateTime.utc(ano, mes + 1);
+    final fim = '${proximo.year.toString().padLeft(4, '0')}-${proximo.month.toString().padLeft(2, '0')}-01';
+    final competencia = inicio.substring(0, 7);
+    final db = await _obterBanco();
+    final registros = await db.rawQuery('''
+      SELECT l.descricao, c.nome AS categoria, l.data_prevista AS data,
+             l.valor_previsto AS valor, l.origem, l.status
+      FROM lancamento l
+      LEFT JOIN categoria c ON c.id = l.categoria_id
+      WHERE l.data_prevista >= ? AND l.data_prevista < ?
+        AND l.tipo = 'DESPESA' AND l.origem <> 'FATURA'
+        AND l.status IN ('PENDENTE', 'EFETIVADO')
+
+      UNION ALL
+
+      SELECT 'Fatura - ' || ca.nome, 'Fatura de cartão', f.data_vencimento,
+             l.valor_previsto, 'FATURA',
+             CASE WHEN l.status = 'EFETIVADO' THEN 'PAGA' ELSE l.status END
+      FROM lancamento l
+      JOIN fatura f ON f.id = l.fatura_id
+      JOIN cartao ca ON ca.id = f.cartao_id
+      WHERE f.mes_referencia = ?
+        AND l.origem = 'FATURA'
+        AND l.status IN ('PENDENTE', 'EFETIVADO')
+
+      UNION ALL
+
+      SELECT 'Fatura - ' || ca.nome, 'Fatura de cartão', f.data_vencimento,
+             SUM(p.valor), 'FATURA', f.status
+      FROM fatura f
+      JOIN cartao ca ON ca.id = f.cartao_id
+      JOIN parcela_cartao p ON p.fatura_id = f.id
+      JOIN compra_cartao c ON c.id = p.compra_cartao_id
+      WHERE f.mes_referencia = ?
+        AND c.status = 'ATIVA'
+        AND NOT EXISTS (
+          SELECT 1 FROM lancamento l WHERE l.fatura_id = f.id
+        )
+      GROUP BY f.id, ca.nome, f.data_vencimento, f.status
+      ORDER BY data ASC, descricao ASC
+    ''', [inicio, fim, competencia, competencia]);
+    return registros.map((r) => (
+      descricao: r['descricao'] as String,
+      categoria: r['categoria'] as String?,
+      data: r['data'] as String,
+      valor: r['valor'] as int,
+      origem: r['origem'] as String,
+      status: r['status'] as String,
+    )).toList();
+  }
+
   // Consulta os proximos lancamentos pendentes,
   // ordenados pela data de vencimento.
   Future<List<LancamentoModel>> listarProximosVencimentos({
