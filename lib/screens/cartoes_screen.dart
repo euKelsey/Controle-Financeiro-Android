@@ -8,6 +8,7 @@ import '../services/cartao_service.dart';
 import '../services/fatura_service.dart';
 import '../theme/app_theme.dart';
 import 'cartao_form_screen.dart';
+import 'cartao_detalhes_screen.dart';
 import 'compra_cartao_form_screen.dart';
 import '../models/compra_cartao_model.dart';
 import '../repositories/compra_cartao_repository.dart';
@@ -278,10 +279,27 @@ class _CartoesScreenState extends State<CartoesScreen> {
     }
   }
 
+  Future<void> _abrirDetalhesCartao(CartaoModel cartao) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CartaoDetalhesScreen(
+          cartao: cartao,
+          compraService: _compraService,
+          faturaService: _faturaService,
+          anoInicial: _ano,
+          mesInicial: _mes,
+        ),
+      ),
+    );
+    if (mounted) _atualizar();
+  }
+
   Widget _linhaCartao(CartaoModel cartao) {
     final cores = Theme.of(context).colorScheme;
     return Card(
       child: ListTile(
+        key: ValueKey('detalhes-cartao-${cartao.id}'),
+        onTap: () => _abrirDetalhesCartao(cartao),
         leading: Icon(Icons.credit_card, color: cores.onSurfaceVariant),
         title: Text(cartao.nome),
         subtitle: Text(

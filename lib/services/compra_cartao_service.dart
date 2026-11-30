@@ -50,6 +50,17 @@ class CompraCartaoService {
     return _repository.listar();
   }
 
+  Future<List<CompraCartaoModel>> listarComprasPorCartao({
+    required int cartaoId,
+    int? ano,
+    int? mes,
+  }) async {
+    if (await _cartaoRepository.buscarPorId(cartaoId) == null) {
+      throw ArgumentError('Cartão não encontrado.');
+    }
+    return _repository.listarPorCartao(cartaoId: cartaoId, ano: ano, mes: mes);
+  }
+
   // Busca uma compra por ID.
   Future<CompraCartaoModel> buscarCompraPorId(int compraId) async {
     final compra = await _repository.buscarPorId(compraId);
