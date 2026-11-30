@@ -3,6 +3,15 @@ import '../repositories/lancamento_repository.dart';
 import '../repositories/fatura_repository.dart';
 import '../models/lancamento_model.dart';
 
+typedef DetalheFinanceiroMensal = ({
+  String descricao,
+  String? categoria,
+  String data,
+  int valor,
+  String origem,
+  String status,
+});
+
 class DashboardService {
   final LancamentoRepository _lancamentoRepository;
 
@@ -62,6 +71,30 @@ class DashboardService {
       if (pagina.length < 100) break;
     }
     return resultado;
+  }
+
+
+  Future<List<DetalheFinanceiroMensal>> listarDetalhesReceitas({
+    required int ano,
+    required int mes,
+  }) async {
+    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+      throw ArgumentError('Período inválido.');
+    }
+    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    return _lancamentoRepository.listarDetalhesReceitas(ano: ano, mes: mes);
+  }
+
+
+  Future<List<DetalheFinanceiroMensal>> listarDetalhesDespesas({
+    required int ano,
+    required int mes,
+  }) async {
+    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+      throw ArgumentError('Período inválido.');
+    }
+    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    return _lancamentoRepository.listarDetalhesDespesas(ano: ano, mes: mes);
   }
 
   // Obtém o resumo de um mês específico.
