@@ -20,6 +20,14 @@ class FaturaService {
     return _repository.listar();
   }
 
+  Future<List<FaturaResumoDashboard>> listarResumoPorCartao({
+    required int cartaoId,
+    int? ano,
+    int? mes,
+  }) {
+    return _repository.listarResumoPorCartao(cartaoId: cartaoId, ano: ano, mes: mes);
+  }
+
   // Busca uma fatura específica pelo ID.
   Future<FaturaModel> buscarFaturaPorId(int faturaId) async {
     if (faturaId <= 0) {
