@@ -345,4 +345,59 @@ class FaturaRepository {
     )).toList();
   }
 
+
+  // Consulta exclusiva do cartão, sem limite artificial de histórico.
+  Future<List<FaturaResumoDashboard>> listarResumoPorCartao({
+    required int cartaoId,
+    int? ano,
+    int? mes,
+  }) async {
+    if (cartaoId <= 0 || (ano == null) != (mes == null) ||
+        (ano != null && (ano < 1 || ano > 9999)) ||
+        (mes != null && (mes < 1 || mes > 12))) {
+      throw ArgumentError('Cartão ou período inválido.');
+    }
+    final argumentos = <Object>[cartaoId];
+    var filtro = '';
+    if (ano != null && mes != null) {
+      argumentos.add('${ano.toString().padLeft(4, '0')}-'
+          '${mes.toString().padLeft(2, '0')}');
+      filtro = 'AND f.mes_referencia = ?';
+    }
+    final db = await _obterBanco();
+    final registros = await db.rawQuery('''
+      SELECT f.id, c.nome AS cartao_nome, f.mes_referencia,
+             f.data_vencimento, f.status AS status_fatura,
+             COALESCE((
+               SELECT SUM(p.valor)
+               FROM parcela_cartao p
+               INNER JOIN compra_cartao cp
+                 ON cp.id = p.compra_cartao_id
+               WHERE p.fatura_id = f.id AND cp.status = 'ATIVA'
+             ), 0) AS valor_total,
+             CASE
+               WHEN l.status = 'EFETIVADO' THEN 'PAGA'
+               WHEN l.status = 'PENDENTE' THEN 'PENDENTE'
+               WHEN l.status = 'CANCELADO' THEN 'CANCELADA'
+               WHEN f.status = 'ABERTA' THEN 'ABERTA'
+               ELSE 'FECHADA'
+             END AS situacao_pagamento
+      FROM fatura f
+      INNER JOIN cartao c ON c.id = f.cartao_id
+      LEFT JOIN lancamento l ON l.fatura_id = f.id
+      WHERE f.cartao_id = ? $filtro
+      ORDER BY f.mes_referencia DESC, f.id DESC
+    ''', argumentos);
+    return registros.map((registro) => (
+      id: registro['id'] as int,
+      cartaoNome: registro['cartao_nome'] as String,
+      mesReferencia: registro['mes_referencia'] as String,
+      dataVencimento: registro['data_vencimento'] as String,
+      statusFatura: registro['status_fatura'] as String,
+      situacaoPagamento: registro['situacao_pagamento'] as String,
+      valorTotal: registro['valor_total'] as int,
+    )).toList();
+
+  }
+
 }
