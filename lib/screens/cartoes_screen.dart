@@ -284,6 +284,7 @@ class _CartoesScreenState extends State<CartoesScreen> {
       MaterialPageRoute(
         builder: (_) => CartaoDetalhesScreen(
           cartao: cartao,
+          cartaoService: _cartaoService,
           compraService: _compraService,
           faturaService: _faturaService,
           anoInicial: _ano,
