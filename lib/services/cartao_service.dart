@@ -2,6 +2,9 @@
 import '../models/cartao_model.dart';
 import '../repositories/cartao_repository.dart';
 
+// Valores monetários em centavos.
+typedef LimiteCartao = ({int total, int utilizado, int disponivel});
+
 class CartaoService {
   final CartaoRepository _repository;
 
@@ -84,6 +87,20 @@ class CartaoService {
     }
 
     return cartao;
+  }
+
+  // Calcula os limites atuais sem depender da competência selecionada.
+  Future<LimiteCartao> obterLimites(int cartaoId) async {
+    if (cartaoId <= 0) {
+      throw ArgumentError('ID do cartão inválido.');
+    }
+    final cartao = await buscarCartaoPorId(cartaoId);
+    final utilizado = await _repository.calcularLimiteUtilizado(cartaoId);
+    return (
+      total: cartao.limiteTotal,
+      utilizado: utilizado,
+      disponivel: cartao.limiteTotal - utilizado,
+    );
   }
 
   // Valida e atualiza os dados de um cartão existente.

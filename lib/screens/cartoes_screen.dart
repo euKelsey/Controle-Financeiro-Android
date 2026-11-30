@@ -48,7 +48,7 @@ class _CartoesScreenState extends State<CartoesScreen> {
   late final CompraCartaoService _compraService;
   late final FaturaService _faturaService;
   late final FaturaRepository _faturaRepository;
-  late Future<List<CartaoModel>> _cartoes;
+  late Future<List<({CartaoModel cartao, LimiteCartao limites})>> _cartoes;
   late Future<List<FaturaResumoDashboard>> _faturas;
   late int _ano;
   late int _mes;
@@ -80,8 +80,16 @@ class _CartoesScreenState extends State<CartoesScreen> {
     _consultar();
   }
 
+  Future<List<({CartaoModel cartao, LimiteCartao limites})>> _consultarCartoes() async {
+    final cartoes = await _cartaoService.listarCartoes();
+    return [
+      for (final cartao in cartoes)
+        (cartao: cartao, limites: await _cartaoService.obterLimites(cartao.id!)),
+    ];
+  }
+
   void _consultar() {
-    _cartoes = _cartaoService.listarCartoes();
+    _cartoes = _consultarCartoes();
     _faturas = _faturaRepository.listarResumoDashboard(
       ano: _ano, mes: _mes, limite: 50,
     );
@@ -284,6 +292,7 @@ class _CartoesScreenState extends State<CartoesScreen> {
       MaterialPageRoute(
         builder: (_) => CartaoDetalhesScreen(
           cartao: cartao,
+          cartaoService: _cartaoService,
           compraService: _compraService,
           faturaService: _faturaService,
           anoInicial: _ano,
@@ -294,7 +303,7 @@ class _CartoesScreenState extends State<CartoesScreen> {
     if (mounted) _atualizar();
   }
 
-  Widget _linhaCartao(CartaoModel cartao) {
+  Widget _linhaCartao(CartaoModel cartao, LimiteCartao limites) {
     final cores = Theme.of(context).colorScheme;
     return Card(
       child: ListTile(
@@ -314,7 +323,16 @@ class _CartoesScreenState extends State<CartoesScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(_moeda(cartao.limiteTotal)),
+                const Text('Disponível'),
+                Text(
+                  _moeda(limites.disponivel),
+                  key: ValueKey('limite-disponivel-cartao-${cartao.id}'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: limites.disponivel < 0
+                        ? AppTheme.corDespesa(context) : AppTheme.corReceita(context),
+                  ),
+                ),
                 Text(
                   cartao.status == 'ATIVO' ? 'Ativo' : 'Inativo',
                   style: TextStyle(
@@ -437,7 +455,7 @@ class _CartoesScreenState extends State<CartoesScreen> {
           const SizedBox(height: 16),
           Text('Meus cartões', style: textos.titleLarge),
           const SizedBox(height: 12),
-          FutureBuilder<List<CartaoModel>>(
+          FutureBuilder<List<({CartaoModel cartao, LimiteCartao limites})>>(
             future: _cartoes,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
@@ -449,8 +467,8 @@ class _CartoesScreenState extends State<CartoesScreen> {
               final cartoes = snapshot.data ?? [];
               if (cartoes.isEmpty) return const Text('Nenhum cartão cadastrado.');
               return Column(children: [
-                for (final cartao in cartoes) ...[
-                  _linhaCartao(cartao), const SizedBox(height: 8),
+                for (final item in cartoes) ...[
+                  _linhaCartao(item.cartao, item.limites), const SizedBox(height: 8),
                 ],
               ]);
             },
