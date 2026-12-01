@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/dashboard_service.dart';
+import '../services/competencia_service.dart';
 import '../theme/app_theme.dart';
 import 'dashboard_screen.dart';
 
@@ -23,7 +24,7 @@ class _DashboardAnualViewState extends State<DashboardAnualView> {
   @override
   void initState() {
     super.initState();
-    _ano = DateTime.now().year;
+    _ano = CompetenciaService.atual().ano;
     _consulta = widget.service.obterResumoAnual(ano: _ano);
   }
 
@@ -81,7 +82,7 @@ class _DashboardAnualViewState extends State<DashboardAnualView> {
 
   @override
   Widget build(BuildContext context) {
-    final hoje = DateTime.now();
+    final hoje = CompetenciaService.atual();
     final cores = Theme.of(context).colorScheme;
     final receita = AppTheme.corReceita(context);
     final despesa = AppTheme.corDespesa(context);
@@ -102,8 +103,16 @@ class _DashboardAnualViewState extends State<DashboardAnualView> {
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold))),
             IconButton(tooltip: 'Próximo ano', onPressed: _ano < 9998 ? () => _mudarAno(_ano + 1) : null, icon: const Icon(Icons.chevron_right)),
           ])),
-          if (_ano != hoje.year)
-            TextButton(onPressed: () => _mudarAno(hoje.year), child: const Text('Voltar ao ano atual')),
+          if (_ano != hoje.ano)
+            TextButton(onPressed: () => _mudarAno(hoje.ano), child: const Text('Voltar ao ano atual')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '10/01/$_ano a 09/01/${_ano + 1}',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
           const SizedBox(height: 12),
           FutureBuilder<List<ResumoMes>>(future: _consulta, builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
@@ -184,7 +193,7 @@ class _DashboardAnualViewState extends State<DashboardAnualView> {
                     SizedBox(width: largura, child: Card(
                       margin: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-                        side: _ano == hoje.year && i+1 == hoje.month
+                        side: _ano == hoje.ano && i+1 == hoje.mes
                           ? BorderSide(color: cores.primary, width: 2) : BorderSide.none),
                       child: InkWell(
                         key: ValueKey('mes-${i+1}'),
@@ -192,7 +201,7 @@ class _DashboardAnualViewState extends State<DashboardAnualView> {
                         child: Padding(padding: const EdgeInsets.all(10), child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Row(children: [Expanded(child: Text(meses[i])), const Icon(Icons.chevron_right, size: 16)]),
-                            Text(_ano == hoje.year && i+1 == hoje.month ? 'Atual' : ' ',
+                            Text(_ano == hoje.ano && i+1 == hoje.mes ? 'Atual' : ' ',
                               style: const TextStyle(fontSize: 10)),
                             const SizedBox(height: 6),
                             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
