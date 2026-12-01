@@ -336,47 +336,50 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               ),
             ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _tipo ?? 'TODOS',
-                  decoration: const InputDecoration(labelText: 'Tipo'),
-                  items: const [
-                    DropdownMenuItem(value: 'TODOS', child: Text('Todos')),
-                    DropdownMenuItem(value: 'RECEITA', child: Text('Receitas')),
-                    DropdownMenuItem(value: 'DESPESA', child: Text('Despesas')),
-                  ],
-                  onChanged: (valor) {
-                    setState(() {
-                      _tipo = valor == 'TODOS' ? null : valor;
-                      _limite = 100;
-                      _recarregarSemSetState();
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _status ?? 'TODOS',
-                  decoration: const InputDecoration(labelText: 'Situação'),
-                  items: const [
-                    DropdownMenuItem(value: 'TODOS', child: Text('Todas')),
-                    DropdownMenuItem(value: 'PENDENTE', child: Text('Pendentes')),
-                    DropdownMenuItem(value: 'EFETIVADO', child: Text('Efetivados')),
-                    DropdownMenuItem(value: 'CANCELADO', child: Text('Cancelados')),
-                  ],
-                  onChanged: (valor) {
-                    setState(() {
-                      _status = valor == 'TODOS' ? null : valor;
-                      _limite = 100;
-                      _recarregarSemSetState();
-                    });
-                  },
-                ),
-              ),
+          DropdownButtonFormField<String>(
+            initialValue: _tipo ?? 'TODOS',
+            decoration: const InputDecoration(labelText: 'Tipo'),
+            items: const [
+              DropdownMenuItem(value: 'TODOS', child: Text('Todos')),
+              DropdownMenuItem(value: 'RECEITA', child: Text('Receitas')),
+              DropdownMenuItem(value: 'DESPESA', child: Text('Despesas')),
             ],
+            onChanged: (valor) {
+              setState(() {
+                _tipo = valor == 'TODOS' ? null : valor;
+                _limite = 100;
+                _recarregarSemSetState();
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final filtro in const [
+                  (valor: 'TODOS', titulo: 'Todos'),
+                  (valor: 'PENDENTE', titulo: 'Pendentes'),
+                  (valor: 'EFETIVADO', titulo: 'Efetivados'),
+                  (valor: 'CANCELADO', titulo: 'Cancelados'),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('filtro-status-${filtro.valor}'),
+                    label: Text(filtro.titulo),
+                    selected: (_status ?? 'TODOS') == filtro.valor,
+                    onSelected: (selecionado) {
+                      if (!selecionado) return;
+                      setState(() {
+                        _status = filtro.valor == 'TODOS' ? null : filtro.valor;
+                        _limite = 100;
+                        _recarregarSemSetState();
+                      });
+                    },
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           FutureBuilder<List<LancamentoModel>>(
