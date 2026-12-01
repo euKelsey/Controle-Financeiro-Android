@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
 import '../models/lancamento_model.dart';
+import 'movimentacao_repository.dart';
 import '../services/competencia_service.dart';
 
 class LancamentoRepository {
@@ -14,6 +15,10 @@ class LancamentoRepository {
   Future<Database> _obterBanco() async {
     return _bancoTeste ?? await DatabaseHelper.obterBanco();
   }
+
+  // Compartilha a mesma origem de dados, inclusive em testes.
+  MovimentacaoRepository criarRepositorioMovimentacao() =>
+      MovimentacaoRepository(banco: _bancoTeste);
 
   // Cadastra um novo lançamento financeiro.
   Future<LancamentoModel> inserir(
