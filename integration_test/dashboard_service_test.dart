@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,7 +105,7 @@ void main() {
       await criarLancamento(
         tipo: 'RECEITA',
         valor: 500000,
-        data: '2026-11-05',
+        data: '2026-11-10',
       );
 
       await criarLancamento(
@@ -168,8 +169,8 @@ void main() {
       final resumoAtual = await service.obterResumoAtual();
 
       final resumoEsperado = await service.obterResumoMensal(
-        ano: hoje.year,
-        mes: hoje.month,
+        ano: CompetenciaService.porData(hoje).ano,
+        mes: CompetenciaService.porData(hoje).mes,
       );
 
       expect(
