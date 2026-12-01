@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,7 +95,8 @@ void main() {
       expect(registros.length, 1);
       expect(registros.single.valor, 20000);
       expect(registros.single.forma, 'OUTRO');
-      final resumo = await lancamentos.obterResumoMensal(ano: hoje.year, mes: hoje.month);
+      final resumo = await lancamentos.obterResumoMensal(ano: CompetenciaService.porData(hoje).ano,
+          mes: CompetenciaService.porData(hoje).mes);
       expect(resumo.receitas, 0);
       expect(resumo.despesas, 20000);
       await expectLater(

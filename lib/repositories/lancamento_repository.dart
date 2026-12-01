@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
 import '../models/lancamento_model.dart';
+import '../services/competencia_service.dart';
 
 class LancamentoRepository {
   final Database? _bancoTeste;
@@ -146,7 +147,7 @@ class LancamentoRepository {
     required int mes,
   }) async {
     // REGRA 1: Validar o período informado.
-    if (ano < 1 || ano > 9999) {
+    if (ano < 1 || ano > 9998) {
       throw ArgumentError('Ano inválido.');
     }
 
@@ -156,20 +157,12 @@ class LancamentoRepository {
 
     final db = await _obterBanco();
 
-    // REGRA 2: Definir o intervalo do mês.
-    final inicio =
-        '${ano.toString().padLeft(4, '0')}-'
-        '${mes.toString().padLeft(2, '0')}-01';
-
-    final proximoMes = DateTime.utc(ano, mes + 1);
-
-    final fim =
-        '${proximoMes.year.toString().padLeft(4, '0')}-'
-        '${proximoMes.month.toString().padLeft(2, '0')}-01';
-
-    // Lancamentos comuns seguem a data prevista. Faturas seguem a
-    // competencia, inclusive quando vencem no mes seguinte.
-    final competencia = inicio.substring(0, 7);
+    // Lançamentos comuns seguem o ciclo financeiro; faturas mantêm
+    // a competência própria do cartão.
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    final inicio = periodo.inicio;
+    final fim = periodo.fimExclusivo;
+    final competencia = CompetenciaService.chave(ano: ano, mes: mes);
     final resultado = await db.rawQuery(
       '''
       WITH itens AS (
@@ -228,12 +221,12 @@ class LancamentoRepository {
   // As receitas seguem a data prevista, assim como o resumo mensal.
   Future<List<({String descricao, String? categoria, String data, int valor, String origem, String status})>>
       listarDetalhesReceitas({required int ano, required int mes}) async {
-    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+    if (ano < 1 || ano > 9998 || mes < 1 || mes > 12) {
       throw ArgumentError('Período inválido.');
     }
-    final inicio = '${ano.toString().padLeft(4, '0')}-${mes.toString().padLeft(2, '0')}-01';
-    final proximo = DateTime.utc(ano, mes + 1);
-    final fim = '${proximo.year.toString().padLeft(4, '0')}-${proximo.month.toString().padLeft(2, '0')}-01';
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    final inicio = periodo.inicio;
+    final fim = periodo.fimExclusivo;
     final db = await _obterBanco();
     final registros = await db.rawQuery('''
       SELECT l.descricao, c.nome AS categoria, l.data_prevista AS data,
@@ -260,13 +253,13 @@ class LancamentoRepository {
   // A fatura é representada uma única vez, mesmo antes do fechamento.
   Future<List<({String descricao, String? categoria, String data, int valor, String origem, String status})>>
       listarDetalhesDespesas({required int ano, required int mes}) async {
-    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+    if (ano < 1 || ano > 9998 || mes < 1 || mes > 12) {
       throw ArgumentError('Período inválido.');
     }
-    final inicio = '${ano.toString().padLeft(4, '0')}-${mes.toString().padLeft(2, '0')}-01';
-    final proximo = DateTime.utc(ano, mes + 1);
-    final fim = '${proximo.year.toString().padLeft(4, '0')}-${proximo.month.toString().padLeft(2, '0')}-01';
-    final competencia = inicio.substring(0, 7);
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    final inicio = periodo.inicio;
+    final fim = periodo.fimExclusivo;
+    final competencia = CompetenciaService.chave(ano: ano, mes: mes);
     final db = await _obterBanco();
     final registros = await db.rawQuery('''
       SELECT l.descricao AS descricao, c.nome AS categoria, l.data_prevista AS data,
@@ -383,7 +376,7 @@ class LancamentoRepository {
     int limite = 100,
     int deslocamento = 0,
   }) async {
-    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+    if (ano < 1 || ano > 9998 || mes < 1 || mes > 12) {
       throw ArgumentError('Periodo invalido.');
     }
     if (tipo != null && tipo != 'RECEITA' && tipo != 'DESPESA') {
@@ -398,17 +391,19 @@ class LancamentoRepository {
     if (limite < 1 || limite > 500 || deslocamento < 0) {
       throw ArgumentError('Paginacao invalida.');
     }
-    final inicio =
-        '${ano.toString().padLeft(4, '0')}-${mes.toString().padLeft(2, '0')}-01';
-    // Evita DateTime(9999, 13), que excede o ano maximo aceito.
-    final fim = mes == 12
-        ? '${(ano + 1).toString().padLeft(4, '0')}-01-01'
-        : '${ano.toString().padLeft(4, '0')}-${(mes + 1).toString().padLeft(2, '0')}-01';
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    // Faturas continuam na listagem pelo mês civil do vencimento.
+    final inicioFaturas = '${CompetenciaService.chave(ano: ano, mes: mes)}-01';
+    final proximo = DateTime.utc(ano, mes + 1);
+    final fimFaturas = '${proximo.year.toString().padLeft(4, '0')}-'
+        '${proximo.month.toString().padLeft(2, '0')}-01';
     final condicoes = <String>[
-      'data_prevista >= ?',
-      'data_prevista < ?',
+      "((origem <> 'FATURA' AND data_prevista >= ? AND data_prevista < ?) OR "
+          "(origem = 'FATURA' AND data_prevista >= ? AND data_prevista < ?))",
     ];
-    final argumentos = <Object>[inicio, fim];
+    final argumentos = <Object>[
+      periodo.inicio, periodo.fimExclusivo, inicioFaturas, fimFaturas,
+    ];
     if (tipo != null) {
       condicoes.add('tipo = ?');
       argumentos.add(tipo);
@@ -429,6 +424,35 @@ class LancamentoRepository {
     return registros.map(LancamentoModel.fromMap).toList();
   }
 
+
+  // Pendências do ciclo financeiro; faturas pelo mês civil de vencimento.
+  Future<List<LancamentoModel>> listarVencimentosPorPeriodo({
+    required int ano,
+    required int mes,
+    int limite = 5,
+  }) async {
+    if (limite < 1 || limite > 50) {
+      throw ArgumentError('Limite inválido.');
+    }
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    final inicioFaturas = '${CompetenciaService.chave(ano: ano, mes: mes)}-01';
+    final proximo = DateTime.utc(ano, mes + 1);
+    final fimFaturas = '${proximo.year.toString().padLeft(4, '0')}-'
+        '${proximo.month.toString().padLeft(2, '0')}-01';
+    final db = await _obterBanco();
+    final registros = await db.query(
+      'lancamento',
+      where: "status = 'PENDENTE' AND "
+          "((origem <> 'FATURA' AND data_prevista >= ? AND data_prevista < ?) OR "
+          "(origem = 'FATURA' AND data_prevista >= ? AND data_prevista < ?))",
+      whereArgs: [
+        periodo.inicio, periodo.fimExclusivo, inicioFaturas, fimFaturas,
+      ],
+      orderBy: 'data_prevista ASC, id ASC',
+      limit: limite,
+    );
+    return registros.map(LancamentoModel.fromMap).toList();
+  }
 
   // Registro simplificado: lançamento e movimentação na mesma transação.
   Future<LancamentoModel> inserirEfetivado(LancamentoModel lancamento) async {

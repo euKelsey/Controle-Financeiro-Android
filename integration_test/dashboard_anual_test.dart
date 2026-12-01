@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +25,7 @@ void main() {
         }
       });
     try {
-      final ano = DateTime.now().year;
+      final ano = CompetenciaService.atual().ano;
       final catReceita = await db.insert('categoria', {
         'nome': 'Salário', 'tipo': 'RECEITA', 'status': 'ATIVA',
       });
@@ -75,7 +76,8 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const ValueKey('saldo-anual'))).data, 'R\$ 41.600,00');
       final vencimentos = await service.listarVencimentosMes(ano: ano, mes: 7);
       expect(vencimentos.length, 2);
-      expect(vencimentos.every((l) => l.dataPrevista.startsWith('$ano-07-')), isTrue);
+      expect(vencimentos.map((l) => l.dataPrevista),
+          ['$ano-07-10', '$ano-08-05']);
       final grafico = find.byKey(const ValueKey('grafico-anual'));
       await tester.ensureVisible(grafico);
       await tester.pumpAndSettle();
@@ -93,6 +95,8 @@ void main() {
         matching: find.text('R\$ 3.100,00')), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byTooltip('Próximo ano'), -250,
+          scrollable: find.byType(Scrollable).first);
       await tester.ensureVisible(find.byTooltip('Próximo ano'));
       await tester.tap(find.byTooltip('Próximo ano'));
       await tester.pumpAndSettle();

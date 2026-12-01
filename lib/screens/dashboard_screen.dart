@@ -1,3 +1,4 @@
+import '../services/competencia_service.dart';
 import 'dashboard_anual_view.dart';
 import 'dashboard_detalhes_screen.dart';
 import '../repositories/recorrencia_repository.dart';
@@ -65,11 +66,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
 
-    // Identifica o mes e ano atuais do aparelho.
-    final hoje = DateTime.now();
+    // Identifica a competência financeira atual.
+    final hoje = CompetenciaService.atual();
 
-    _anoSelecionado = widget.anoInicial ?? hoje.year;
-    _mesSelecionado = widget.mesInicial ?? hoje.month;
+    _anoSelecionado = widget.anoInicial ?? hoje.ano;
+    _mesSelecionado = widget.mesInicial ?? hoje.mes;
 
     // Configura o Service principal ou o de testes.
     _service = widget.service ??
@@ -134,13 +135,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
-  // Retorna ao mes e ano atuais do aparelho.
+  // Retorna à competência financeira atual.
   void _voltarMesAtual() {
-    final hoje = DateTime.now();
+    final hoje = CompetenciaService.atual();
 
     setState(() {
-      _anoSelecionado = hoje.year;
-      _mesSelecionado = hoje.month;
+      _anoSelecionado = hoje.ano;
+      _mesSelecionado = hoje.mes;
 
       // Atualiza o resumo e as faturas do mes atual.
       _resumo = _consultarPeriodoSelecionado();
@@ -212,10 +213,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final textos = Theme.of(context).textTheme;
 
     // Verifica se o periodo selecionado e o atual.
-    final hoje = DateTime.now();
+    final hoje = CompetenciaService.atual();
+
+    final periodo = CompetenciaService.intervalo(ano: _anoSelecionado, mes: _mesSelecionado);
+    final fimInclusivo = DateTime.parse(periodo.fimExclusivo).subtract(const Duration(days: 1));
+    String dataVisual(DateTime data) => '${data.day.toString().padLeft(2, '0')}/'
+        '${data.month.toString().padLeft(2, '0')}/${data.year}';
 
     final ehMesAtual =
-        _anoSelecionado == hoje.year && _mesSelecionado == hoje.month;
+        _anoSelecionado == hoje.ano && _mesSelecionado == hoje.mes;
 
     return RefreshIndicator(
       onRefresh: _atualizarPorGesto,
@@ -287,7 +293,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Período selecionado',
+                          '${dataVisual(DateTime.parse(periodo.inicio))} a ${dataVisual(fimInclusivo)}',
                           style: textos.bodySmall?.copyWith(
                             color: cores.onSurfaceVariant,
                           ),

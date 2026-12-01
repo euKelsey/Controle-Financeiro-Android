@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,11 +64,11 @@ void main() {
       });
 
       // ETAPA 3: Definir tres meses consecutivos.
-      final hoje = DateTime.now();
+      final hoje = CompetenciaService.atual();
 
-      final anterior = DateTime(hoje.year, hoje.month - 1, 15);
-      final atual = DateTime(hoje.year, hoje.month, 15);
-      final proximo = DateTime(hoje.year, hoje.month + 1, 15);
+      final anterior = DateTime(hoje.ano, hoje.mes - 1, 15);
+      final atual = DateTime(hoje.ano, hoje.mes, 15);
+      final proximo = DateTime(hoje.ano, hoje.mes + 1, 15);
 
       String formatarData(DateTime data) {
         return '${data.year.toString().padLeft(4, '0')}-'

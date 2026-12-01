@@ -1,3 +1,4 @@
+import '../services/competencia_service.dart';
 import '../repositories/recorrencia_repository.dart';
 import 'package:flutter/material.dart';
 
@@ -44,9 +45,9 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
   @override
   void initState() {
     super.initState();
-    final hoje = DateTime.now();
-    _ano = hoje.year;
-    _mes = hoje.month;
+    final hoje = CompetenciaService.atual();
+    _ano = hoje.ano;
+    _mes = hoje.mes;
     _service = widget.service ?? LancamentoService(LancamentoRepository(), recorrencias: RecorrenciaRepository());
     _recarregarSemSetState();
   }
@@ -76,7 +77,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
 
   void _alterarMes(int deslocamento) {
     final proximo = DateTime(_ano, _mes + deslocamento);
-    if (proximo.year < 1 || proximo.year > 9999) return;
+    if (proximo.year < 1 || proximo.year > 9998) return;
     setState(() {
       _ano = proximo.year;
       _mes = proximo.month;
@@ -266,8 +267,8 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
   @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
-    final hoje = DateTime.now();
-    final mesAtual = hoje.year == _ano && hoje.month == _mes;
+    final hoje = CompetenciaService.atual();
+    final mesAtual = hoje.ano == _ano && hoje.mes == _mes;
 
     return RefreshIndicator(
       onRefresh: _atualizarPorGesto,
@@ -324,8 +325,8 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               child: TextButton.icon(
                 onPressed: () {
                   setState(() {
-                    _ano = hoje.year;
-                    _mes = hoje.month;
+                    _ano = hoje.ano;
+                    _mes = hoje.mes;
                     _limite = 100;
                     _recarregarSemSetState();
                   });

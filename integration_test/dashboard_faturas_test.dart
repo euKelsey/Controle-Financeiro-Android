@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,8 +38,8 @@ void main() {
     );
 
     try {
-      final hoje = DateTime.now();
-      final periodo = DateTime(hoje.year, hoje.month + 1, 1);
+      final hoje = CompetenciaService.atual();
+      final periodo = DateTime(hoje.ano, hoje.mes + 1, 1);
 
       String data(int dia) {
         return '${periodo.year.toString().padLeft(4, '0')}-'

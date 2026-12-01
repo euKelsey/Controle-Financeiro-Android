@@ -1,3 +1,4 @@
+import 'competencia_service.dart';
 import '../repositories/recorrencia_repository.dart';
 import '../models/lancamento_model.dart';
 import '../models/categoria_model.dart';
@@ -171,8 +172,8 @@ class LancamentoService {
     int limite = 100,
     int deslocamento = 0,
   }) async {
-    if (ano >= 1 && ano <= 9999 && mes >= 1 && mes <= 12) {
-      await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    if (ano >= 1 && ano <= 9998 && mes >= 1 && mes <= 12) {
+      await recorrencias?.gerarAte(CompetenciaService.horizonteAnual(ano));
     }
     return _repository.listarPorPeriodo(
       ano: ano,

@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,8 +34,8 @@ void main() {
     );
 
     try {
-      final agora = DateTime.now();
-      final outroMes = DateTime(agora.year, agora.month + 1, 1);
+      final agora = CompetenciaService.atual();
+      final outroMes = DateTime(agora.ano, agora.mes + 1, 10);
       String data(DateTime d) =>
           '${d.year.toString().padLeft(4, '0')}-'
           '${d.month.toString().padLeft(2, '0')}-'
@@ -75,20 +76,20 @@ void main() {
         descricao: 'Salário teste',
         tipo: 'RECEITA',
         valor: 350000,
-        dataPrevista: DateTime(agora.year, agora.month, 2),
+        dataPrevista: DateTime(agora.ano, agora.mes, 10),
         status: 'EFETIVADO',
       );
       await inserir(
         descricao: 'Conta de luz teste',
         tipo: 'DESPESA',
         valor: 15990,
-        dataPrevista: DateTime(agora.year, agora.month, 10),
+        dataPrevista: DateTime(agora.ano, agora.mes, 15),
       );
       await inserir(
         descricao: 'Despesa cancelada teste',
         tipo: 'DESPESA',
         valor: 1000,
-        dataPrevista: DateTime(agora.year, agora.month, 12),
+        dataPrevista: DateTime(agora.ano, agora.mes, 20),
         status: 'CANCELADO',
       );
       await inserir(
@@ -101,29 +102,29 @@ void main() {
       final repo = LancamentoRepository(banco: db);
       final service = LancamentoService(repo);
       final atuais = await service.listarPorPeriodo(
-        ano: agora.year, mes: agora.month,
+        ano: agora.ano, mes: agora.mes,
       );
       expect(atuais.length, 3);
       expect(atuais.first.descricao, 'Despesa cancelada teste');
       final pendentes = await service.listarPorPeriodo(
-        ano: agora.year, mes: agora.month,
+        ano: agora.ano, mes: agora.mes,
         status: 'PENDENTE',
       );
       expect(pendentes.length, 1);
       expect(pendentes.single.descricao, 'Conta de luz teste');
       final receitas = await service.listarPorPeriodo(
-        ano: agora.year, mes: agora.month,
+        ano: agora.ano, mes: agora.mes,
         tipo: 'RECEITA',
       );
       expect(receitas.length, 1);
       final segundaPagina = await service.listarPorPeriodo(
-        ano: agora.year, mes: agora.month,
+        ano: agora.ano, mes: agora.mes,
         limite: 1,
         deslocamento: 1,
       );
       expect(segundaPagina.length, 1);
       await expectLater(
-        service.listarPorPeriodo(ano: agora.year, mes: 13),
+        service.listarPorPeriodo(ano: agora.ano, mes: 13),
         throwsArgumentError,
       );
 

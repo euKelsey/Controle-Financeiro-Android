@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -139,8 +140,8 @@ void main() {
       expect(find.text('Internet teste'), findsOneWidget);
 
       final lancamentos = await repository.listarPorPeriodo(
-        ano: agora.year,
-        mes: agora.month,
+        ano: CompetenciaService.porData(agora).ano,
+        mes: CompetenciaService.porData(agora).mes,
       );
       expect(lancamentos.length, 2);
       expect(

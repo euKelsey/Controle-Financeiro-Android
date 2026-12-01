@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -71,11 +72,11 @@ void main() {
         );
 
         // ETAPA 3: Preparar datas relativas a hoje.
-        final hoje = DateTime.now();
+        final hoje = CompetenciaService.atual();
 
         final referencia = DateTime(
-          hoje.year,
-          hoje.month,
+          hoje.ano,
+          hoje.mes,
           10,
         );
 
@@ -185,8 +186,18 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        final secao = find.ancestor(of: find.text('Vence em ${formatarDataVisual(referencia)}'), matching: find.byType(Card)).first;
-        Finder naSecao(String texto) => find.descendant(of: secao, matching: find.text(texto));
+        // O titulo fica fora do Card. Identifica o Card pelo vencimento,
+        // cuja data nao aparece com esse prefixo na lista de lancamentos.
+        final ancora = find.text('Vence em ${formatarDataVisual(referencia)}');
+        await tester.scrollUntilVisible(ancora, 160,
+            scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+        expect(ancora, findsOneWidget);
+        Finder naSecao(String texto) {
+          final cards = find.ancestor(of: ancora, matching: find.byType(Card));
+          expect(cards, findsWidgets);
+          return find.descendant(of: cards.first, matching: find.text(texto));
+        }
 
         // TESTE 1: Conferir a despesa pendente.
         expect(
