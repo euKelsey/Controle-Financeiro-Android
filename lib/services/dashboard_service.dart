@@ -1,3 +1,4 @@
+import 'competencia_service.dart';
 import '../repositories/recorrencia_repository.dart';
 import '../repositories/lancamento_repository.dart';
 import '../repositories/fatura_repository.dart';
@@ -49,7 +50,7 @@ class DashboardService {
     required int ano,
   }) async {
     if (ano < 1 || ano > 9998) throw ArgumentError('Ano inválido.');
-    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    await recorrencias?.gerarAte(CompetenciaService.horizonteAnual(ano));
     final resultado = <({int receitas, int despesas, int saldoPrevisto})>[];
     for (var mes = 1; mes <= 12; mes++) {
       resultado.add(await _lancamentoRepository.obterResumoMensal(ano: ano, mes: mes));
@@ -62,7 +63,7 @@ class DashboardService {
   Future<List<LancamentoModel>> listarLancamentosMes({
     required int ano, required int mes,
   }) async {
-    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    await recorrencias?.gerarAte(CompetenciaService.horizonteAnual(ano));
     final resultado = <LancamentoModel>[];
     for (var offset = 0; ; offset += 100) {
       final pagina = await _lancamentoRepository.listarPorPeriodo(
@@ -78,10 +79,10 @@ class DashboardService {
     required int ano,
     required int mes,
   }) async {
-    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+    if (ano < 1 || ano > 9998 || mes < 1 || mes > 12) {
       throw ArgumentError('Período inválido.');
     }
-    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    await recorrencias?.gerarAte(CompetenciaService.horizonteAnual(ano));
     return _lancamentoRepository.listarDetalhesReceitas(ano: ano, mes: mes);
   }
 
@@ -90,10 +91,10 @@ class DashboardService {
     required int ano,
     required int mes,
   }) async {
-    if (ano < 1 || ano > 9999 || mes < 1 || mes > 12) {
+    if (ano < 1 || ano > 9998 || mes < 1 || mes > 12) {
       throw ArgumentError('Período inválido.');
     }
-    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    await recorrencias?.gerarAte(CompetenciaService.horizonteAnual(ano));
     return _lancamentoRepository.listarDetalhesDespesas(ano: ano, mes: mes);
   }
 
@@ -102,8 +103,8 @@ class DashboardService {
     required int ano,
     required int mes,
   }) async {
-    if (ano >= 1 && ano <= 9999 && mes >= 1 && mes <= 12) {
-      await recorrencias?.gerarAte(DateTime(ano, 12, 31));
+    if (ano >= 1 && ano <= 9998 && mes >= 1 && mes <= 12) {
+      await recorrencias?.gerarAte(CompetenciaService.horizonteAnual(ano));
     }
     return _lancamentoRepository.obterResumoMensal(ano: ano, mes: mes);
   }
@@ -111,25 +112,22 @@ class DashboardService {
   // Obtém o resumo do mês atual do aparelho.
   Future<({int receitas, int despesas, int saldoPrevisto})>
   obterResumoAtual() async {
-    final hoje = DateTime.now();
+    final hoje = CompetenciaService.atual();
 
     return obterResumoMensal(ano: hoje.year, mes: hoje.month);
   }
 
-  // Vencimentos pela data de pagamento, não pela competência da fatura.
-  // Inclui os pendentes do mês inteiro, inclusive os já vencidos.
+  // Pendências do ciclo financeiro, inclusive as já vencidas.
+  // Faturas mantêm a seleção pelo mês civil do vencimento.
   Future<List<LancamentoModel>> listarVencimentosMes({
     required int ano, required int mes, int limite = 5,
   }) async {
     if (ano < 1 || ano > 9998 || mes < 1 || mes > 12 || limite < 1 || limite > 50) {
       throw ArgumentError('Período ou limite inválido.');
     }
-    await recorrencias?.gerarAte(DateTime(ano, 12, 31));
-    final inicio = RecorrenciaRepository.iso(DateTime(ano, mes, 1));
-    final fim = RecorrenciaRepository.iso(DateTime(ano, mes+1, 1));
-    final lista = await _lancamentoRepository.listarProximosVencimentos(
-      dataReferencia: inicio, limite: limite);
-    return lista.where((l) => l.dataPrevista.compareTo(fim) < 0).toList();
+    await recorrencias?.gerarAte(CompetenciaService.horizonteAnual(ano));
+    return _lancamentoRepository.listarVencimentosPorPeriodo(
+      ano: ano, mes: mes, limite: limite);
   }
 
   // Consulta os proximos vencimentos pendentes.
