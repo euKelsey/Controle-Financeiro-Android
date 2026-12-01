@@ -9,7 +9,15 @@ import '../services/backup_service.dart';
 class BackupScreen extends StatefulWidget {
   final BackupService service;
 
-  const BackupScreen({super.key, required this.service});
+  final Future<String?> Function()? selecionarBackup;
+  final Future<String?> Function(String nome, String conteudo)? salvarBackup;
+
+  const BackupScreen({
+    super.key,
+    required this.service,
+    this.selecionarBackup,
+    this.salvarBackup,
+  });
 
   @override
   State<BackupScreen> createState() => _BackupScreenState();
@@ -44,11 +52,14 @@ class _BackupScreenState extends State<BackupScreen> {
     widget.service.validarBackup(conteudo);
     if (!mounted) return;
     final data = DateTime.now().toIso8601String().replaceAll(':', '-');
-    final destino = await FilePicker.saveFile(
-      fileName: 'controle_financeiro_$data.json',
-      bytes: utf8.encode(conteudo),
-      mimeType: 'application/json',
-    );
+    final nome = 'controle_financeiro_$data.json';
+    final destino = widget.salvarBackup != null
+        ? await widget.salvarBackup!(nome, conteudo)
+        : await FilePicker.saveFile(
+            fileName: nome,
+            bytes: utf8.encode(conteudo),
+            mimeType: 'application/json',
+          );
     if (destino != null) _mensagem('Backup salvo com sucesso.');
   });
 
@@ -83,6 +94,13 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _importar() => _executar(() async {
+    if (widget.selecionarBackup != null) {
+      final conteudo = await widget.selecionarBackup!();
+      if (conteudo != null && mounted) {
+        await _confirmarRestauracao(conteudo);
+      }
+      return;
+    }
     final arquivo = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['json'],
