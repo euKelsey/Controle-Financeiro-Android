@@ -54,7 +54,9 @@ void main() {
 
   Future<void> importar(WidgetTester tester) async {
     await tester.tap(find.text('Restaurar backup'));
-    await tester.pumpAndSettle();
+    // O indicador indeterminado continua animado enquanto o dialogo aguarda.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
   }
 
   testWidgets('abre menu e exibe tres operacoes', (tester) async {
