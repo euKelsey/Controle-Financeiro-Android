@@ -1,19 +1,19 @@
 # Controle Financeiro Android
 
-![Versão](https://img.shields.io/badge/versão-1.0.2-orange?style=flat-square)
+![Versão](https://img.shields.io/badge/versão-1.0.2-success?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-027DFD?style=flat-square&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-17638B?style=flat-square&logo=sqlite&logoColor=white)
 
 Aplicativo pessoal de gerenciamento financeiro para Android, desenvolvido para organizar receitas, despesas, cartões de crédito e faturas, com acompanhamento mensal e anual.
 
-**Status:** versão 1.0.2 em preparação para publicação. A versão 1.0.1 permanece disponível para instalação até a nova release.
+**Status:** versão 1.0.2 publicada em 01/12/2026, com 252 testes automatizados aprovados. Validação prática da atualização no dispositivo físico pendente.
 
 ## Download e instalação
 
-[**Baixar APK da versão 1.0.1**](https://github.com/euKelsey/Controle-Financeiro-Android/releases/download/v1.0.1/Controle-Financeiro-Android-v1.0.1.apk) · [Notas da versão](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.1)
+[**Baixar APK da versão 1.0.2**](https://github.com/euKelsey/Controle-Financeiro-Android/releases/download/v1.0.2/Controle-Financeiro-Android-v1.0.2.apk) · [Notas da versão](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.2)
 
-- APK release assinado digitalmente (51,7 MB).
+- APK release assinado digitalmente (52,59 MB).
 - Baixe o arquivo no dispositivo Android e autorize a instalação pelo aplicativo de origem, se solicitado pelo sistema.
 - Os dados são armazenados localmente. A versão 1.0.2 inclui backup e restauração manual em JSON; os arquivos não são criptografados. Mantenha-os em local privado. Não desinstale o aplicativo para atualizar, pois isso pode apagar os dados.
 
@@ -61,7 +61,7 @@ flutter run
 
 ## Qualidade e testes
 
-Resultados registrados durante a preparação da v1.0.2:
+Resultados da regressão final da v1.0.2:
 
 | Suite | Testes aprovados |
 |---|---:|
