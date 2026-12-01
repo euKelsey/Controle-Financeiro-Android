@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
 
 import 'package:sqflite/sqflite.dart';
 
@@ -29,53 +32,88 @@ class BackupService {
 
   final TransacaoBackup _transacao;
 
-  BackupService({TransacaoBackup? transacao})
-      : _transacao = transacao ?? DatabaseHelper.executarTransacaoBackup;
+  final Future<Directory> Function() _pastaPreventiva;
+
+  BackupService({
+    TransacaoBackup? transacao,
+    Future<Directory> Function()? pastaPreventiva,
+  }) : _transacao = transacao ?? DatabaseHelper.executarTransacaoBackup,
+       _pastaPreventiva = pastaPreventiva ?? _obterPastaPreventiva;
+
+  static Future<Directory> _obterPastaPreventiva() async {
+    return Directory(p.join(await getDatabasesPath(), 'backups_preventivos'));
+  }
 
   // Exporta somente dados do SQLite. Preferencias externas, login
   // e arquivos do dispositivo nao fazem parte deste formato.
   Future<String> exportarDados() async {
-    final documento = await _transacao((txn) async {
-      final resultado = <String, List<Map<String, Object?>>>{};
-      final versao = Sqflite.firstIntValue(
-        await txn.rawQuery('PRAGMA user_version'),
-      );
-      if (versao != DatabaseHelper.versaoBanco) {
-        throw StateError('Versao do banco incompatível com o backup.');
-      }
-
-      final existentes = await txn.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' "
-        "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
-      );
-      final nomes = existentes.map((linha) => linha['name']).toSet();
-      if (nomes.length != tabelas.length ||
-          !nomes.containsAll(tabelas)) {
-        throw StateError('Estrutura do banco incompatível com o backup.');
-      }
-
-      final integridade = await txn.rawQuery('PRAGMA integrity_check');
-      if (integridade.length != 1 ||
-          integridade.single.values.single != 'ok') {
-        throw StateError('Falha na integridade do banco.');
-      }
-      if ((await txn.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) {
-        throw StateError('Relacionamentos inválidos no banco.');
-      }
-
-      for (final tabela in tabelas) {
-        resultado[tabela] = await txn.query(tabela, orderBy: 'id ASC');
-      }
-      return <String, Object?>{
-        'formato': formato,
-        'versao_formato': versaoFormato,
-        'versao_banco': versao,
-        'criado_em': DateTime.now().toUtc().toIso8601String(),
-        'tabelas': resultado,
-      };
-    });
-    // Serializacao fora da transacao para reduzir o tempo de bloqueio.
+    final documento = await _transacao(_capturarDados);
     return jsonEncode(documento);
+  }
+
+  Future<Map<String, Object?>> _capturarDados(Transaction txn) async {
+    final resultado = <String, List<Map<String, Object?>>>{};
+    final versao = Sqflite.firstIntValue(
+      await txn.rawQuery('PRAGMA user_version'),
+    );
+    if (versao != DatabaseHelper.versaoBanco) {
+      throw StateError('Versao do banco incompatível com o backup.');
+    }
+
+    final existentes = await txn.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' "
+      "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
+    );
+    final nomes = existentes.map((linha) => linha['name']).toSet();
+    if (nomes.length != tabelas.length ||
+        !nomes.containsAll(tabelas)) {
+      throw StateError('Estrutura do banco incompatível com o backup.');
+    }
+
+    final integridade = await txn.rawQuery('PRAGMA integrity_check');
+    if (integridade.length != 1 ||
+        integridade.single.values.single != 'ok') {
+      throw StateError('Falha na integridade do banco.');
+    }
+    if ((await txn.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) {
+      throw StateError('Relacionamentos inválidos no banco.');
+    }
+
+    for (final tabela in tabelas) {
+      resultado[tabela] = await txn.query(tabela, orderBy: 'id ASC');
+    }
+    return <String, Object?>{
+      'formato': formato,
+      'versao_formato': versaoFormato,
+      'versao_banco': versao,
+      'criado_em': DateTime.now().toUtc().toIso8601String(),
+      'tabelas': resultado,
+    };
+  }
+
+  // Persiste a copia anterior dentro da mesma transacao, antes de
+  // qualquer exclusao. A pasta e privada ao aplicativo no Android.
+  Future<String> _salvarPreventivo(Transaction txn) async {
+    final conteudo = jsonEncode(await _capturarDados(txn));
+    validarBackup(conteudo);
+    final pasta = await _pastaPreventiva();
+    await pasta.create(recursive: true);
+    final subpasta = await pasta.createTemp('restauracao_');
+    final arquivo = File(p.join(subpasta.path, 'backup.json'));
+    try {
+      await arquivo.writeAsString(conteudo, flush: true);
+      if (await arquivo.readAsString() != conteudo) {
+        throw StateError('Falha ao verificar o backup preventivo.');
+      }
+      return arquivo.path;
+    } catch (_) {
+      try {
+        await subpasta.delete(recursive: true);
+      } on FileSystemException {
+        // Preserva a excecao original.
+      }
+      rethrow;
+    }
   }
 
   // Contrato do formato 1, independente do banco em uso.
@@ -279,9 +317,9 @@ class BackupService {
 
   // Substitui os registros em uma unica transacao. Qualquer excecao
   // deve sair do callback para que o SQLite execute o rollback.
-  Future<void> restaurarDados(String conteudo) async {
+  Future<String> restaurarDados(String conteudo) async {
     final dados = validarBackup(conteudo);
-    await _transacao<void>((txn) async {
+    return _transacao<String>((txn) async {
       final versao = Sqflite.firstIntValue(
         await txn.rawQuery('PRAGMA user_version'),
       );
@@ -312,6 +350,8 @@ class BackupService {
           throw StateError('Colunas incompatíveis em $tabela.');
         }
       }
+
+      final caminhoPreventivo = await _salvarPreventivo(txn);
 
       // Filhos antes dos pais, sem desabilitar as restricoes.
       for (final tabela in tabelas.reversed) {
@@ -350,6 +390,7 @@ class BackupService {
       if ((await txn.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) {
         throw StateError('Relacionamentos inválidos no banco restaurado.');
       }
+      return caminhoPreventivo;
     });
   }
 }
