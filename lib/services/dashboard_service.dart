@@ -114,7 +114,7 @@ class DashboardService {
   obterResumoAtual() async {
     final hoje = CompetenciaService.atual();
 
-    return obterResumoMensal(ano: hoje.year, mes: hoje.month);
+    return obterResumoMensal(ano: hoje.ano, mes: hoje.mes);
   }
 
   // Pendências do ciclo financeiro, inclusive as já vencidas.
