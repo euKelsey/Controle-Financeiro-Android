@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:controle_financeiro_android/services/lancamento_service.dart';
+import 'package:controle_financeiro_android/repositories/recorrencia_repository.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -366,5 +369,125 @@ void main() {
     expect(await db.query('movimentacao'), isEmpty);
     expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
     expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
+
+  testWidgets('totais vazios retornam quatro zeros', (_) async {
+    expect(await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11),
+      (receitasRecebidas: 0, receitasPendentes: 0, despesasPagas: 0, despesasPendentes: 0));
+  });
+
+  testWidgets('quatro indicadores separam tipos e situações', (_) async {
+    final receita = await lancar(tipo: 'RECEITA', valor: 500000);
+    await lancar(tipo: 'RECEITA', valor: 50000);
+    final despesa = await lancar(valor: 120000);
+    await lancar(valor: 30000);
+    await service.efetivarRapidamente(receita);
+    await service.efetivarRapidamente(despesa);
+    expect(await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11),
+      (receitasRecebidas: 500000, receitasPendentes: 50000,
+       despesasPagas: 120000, despesasPendentes: 30000));
+  });
+
+  testWidgets('totais atualizam após efetivação e reversão sem duplicar', (_) async {
+    final despesa = await lancar();
+    final receita = await lancar(tipo: 'RECEITA', valor: 50000);
+    final antes = await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11);
+    expect(antes, (receitasRecebidas: 0, receitasPendentes: 50000,
+      despesasPagas: 0, despesasPendentes: 15000));
+    await service.efetivarRapidamente(despesa);
+    await service.efetivarRapidamente(receita);
+    expect(await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11),
+      (receitasRecebidas: 50000, receitasPendentes: 0, despesasPagas: 15000, despesasPendentes: 0));
+    await service.reverterEfetivacao(despesa);
+    await service.reverterEfetivacao(receita);
+    expect(await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11), antes);
+  });
+
+  testWidgets('totais respeitam dias nove e dez e virada anual', (_) async {
+    await lancar(data: '2026-12-09', valor: 100);
+    await lancar(data: '2026-12-10', valor: 200);
+    final id = await lancar(data: '2027-01-09', valor: 300);
+    await lancar(data: '2027-01-10', valor: 400);
+    await movimentos.efetivarRapidamente(lancamentoId: id, dataMovimentacao: '2027-02-01');
+    expect((await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11)).despesasPendentes, 100);
+    expect(await lancamentos.obterTotaisSituacao(ano: 2026, mes: 12),
+      (receitasRecebidas: 0, receitasPendentes: 0, despesasPagas: 300, despesasPendentes: 200));
+    expect((await lancamentos.obterTotaisSituacao(ano: 2027, mes: 1)).despesasPendentes, 400);
+    expect((await lancamentos.obterTotaisSituacao(ano: 2027, mes: 2)).despesasPagas, 0);
+  });
+
+  testWidgets('cancelados não entram nos totais mesmo com movimentação histórica', (_) async {
+    final id = await lancar(status: 'CANCELADO', valor: 90000);
+    await movimentos.inserir(MovimentacaoModel(
+      lancamentoId: id, valor: 90000, dataMovimentacao: '2026-12-01', forma: 'PIX'));
+    await lancar(tipo: 'RECEITA', status: 'CANCELADO', valor: 100000);
+    await lancar(valor: 15000);
+    expect(await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11),
+      (receitasRecebidas: 0, receitasPendentes: 0, despesasPagas: 0, despesasPendentes: 15000));
+  });
+
+  testWidgets('faturas seguem mês civil e incluem pagamentos sem duplicação', (_) async {
+    final cartao = await db.insert('cartao', {
+      'nome': 'Teste', 'instituicao': 'Teste', 'limite_total': 100000,
+      'dia_fechamento': 20, 'dia_vencimento': 5,
+    });
+    final fatura = await db.insert('fatura', {
+      'cartao_id': cartao, 'mes_referencia': '2026-12',
+      'data_fechamento': '2026-11-20', 'data_vencimento': '2026-12-05',
+      'status': 'FECHADA',
+    });
+    final id = await lancar(faturaId: fatura, data: '2026-12-05');
+    expect((await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11)).despesasPendentes, 0);
+    expect((await lancamentos.obterTotaisSituacao(ano: 2026, mes: 12)).despesasPendentes, 15000);
+    await movimentos.inserirEEfetivar(MovimentacaoModel(
+      lancamentoId: id, valor: 15000, dataMovimentacao: '2026-12-05', forma: 'PIX'));
+    expect(await lancamentos.obterTotaisSituacao(ano: 2026, mes: 12),
+      (receitasRecebidas: 0, receitasPendentes: 0, despesasPagas: 15000, despesasPendentes: 0));
+    expect((await lancamentos.obterTotaisSituacao(ano: 2026, mes: 11)).despesasPagas, 0);
+  });
+
+  testWidgets('totais abrangem mais de 500 registros e independem de filtros', (_) async {
+    final lote = db.batch();
+    for (var i = 0; i < 501; i++) {
+      lote.insert('lancamento', {
+        'tipo': 'DESPESA', 'descricao': 'Conta teste', 'valor_previsto': 100,
+        'data_prevista': '2026-12-09', 'categoria_id': 1,
+        'origem': 'MANUAL', 'status': 'PENDENTE',
+      });
+    }
+    await lote.commit(noResult: true);
+    await lancar(tipo: 'RECEITA', valor: 50000);
+    final s = LancamentoService(lancamentos);
+    expect(await s.listarPorPeriodo(ano: 2026, mes: 11, tipo: 'DESPESA',
+      status: 'PENDENTE', limite: 500), hasLength(500));
+    expect(await s.obterTotaisSituacao(ano: 2026, mes: 11),
+      (receitasRecebidas: 0, receitasPendentes: 50000,
+       despesasPagas: 0, despesasPendentes: 50100));
+  });
+
+  testWidgets('service rejeita competências inválidas', (_) async {
+    final s = LancamentoService(lancamentos);
+    for (final periodo in [(ano: 2026, mes: 0), (ano: 2026, mes: 13),
+        (ano: 0, mes: 1), (ano: 9999, mes: 1)]) {
+      await expectLater(s.obterTotaisSituacao(ano: periodo.ano, mes: periodo.mes),
+        throwsArgumentError);
+    }
+  });
+
+  testWidgets('totais geram recorrências pendentes do período sem duplicação', (_) async {
+    await db.insert('recorrencia', {
+      'tipo_lancamento': 'DESPESA', 'descricao': 'Internet', 'valor': 15000,
+      'categoria_id': 1, 'periodicidade': 'MENSAL', 'data_inicio': '2026-12-09',
+      'dia_referencia': 9,
+    });
+    final s = LancamentoService(lancamentos, recorrencias: RecorrenciaRepository(banco: db));
+    final antes = await s.obterTotaisSituacao(ano: 2026, mes: 11);
+    expect(antes.despesasPendentes, 15000);
+    expect(await s.obterTotaisSituacao(ano: 2026, mes: 11), antes);
+    final lista = await lancamentos.listarPorPeriodo(ano: 2026, mes: 11);
+    expect(lista, hasLength(1));
+    await service.efetivarRapidamente(lista.single.id!);
+    expect((await s.obterTotaisSituacao(ano: 2026, mes: 11)).despesasPagas, 15000);
+    expect((await s.obterTotaisSituacao(ano: 2026, mes: 12)).despesasPendentes, 15000);
   });
 }
