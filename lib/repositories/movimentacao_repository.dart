@@ -142,6 +142,106 @@ class MovimentacaoRepository {
     });
   }
 
+  // Efetiva um lançamento comum usando seu valor atual dentro da transação.
+  Future<MovimentacaoModel> efetivarRapidamente({
+    required int lancamentoId,
+    required String dataMovimentacao,
+  }) async {
+    if (lancamentoId <= 0) {
+      throw ArgumentError('ID do lançamento inválido.');
+    }
+    final data = DateTime.tryParse(dataMovimentacao);
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dataMovimentacao) ||
+        data == null ||
+        data.toIso8601String().substring(0, 10) != dataMovimentacao) {
+      throw ArgumentError('Data da movimentação inválida.');
+    }
+    final db = await _obterBanco();
+    return db.transaction((txn) async {
+      final registros = await txn.query('lancamento',
+        where: 'id = ?', whereArgs: [lancamentoId]);
+      if (registros.isEmpty) {
+        throw ArgumentError('Lançamento não encontrado.');
+      }
+      final lancamento = registros.single;
+      if (!['MANUAL', 'RECORRENCIA'].contains(lancamento['origem'])) {
+        throw ArgumentError('Faturas utilizam o fluxo próprio de pagamento.');
+      }
+      if (lancamento['status'] != 'PENDENTE') {
+        throw ArgumentError('Somente lançamentos pendentes podem ser efetivados.');
+      }
+      final valor = lancamento['valor_previsto'] as int;
+      if (valor <= 0) {
+        throw StateError('Valor previsto inválido.');
+      }
+      final existentes = await txn.query('movimentacao', columns: ['id'],
+        where: 'lancamento_id = ?', whereArgs: [lancamentoId], limit: 1);
+      if (existentes.isNotEmpty) {
+        throw StateError('Este lançamento já possui uma movimentação.');
+      }
+      final movimentacao = MovimentacaoModel(
+        lancamentoId: lancamentoId,
+        valor: valor,
+        dataMovimentacao: dataMovimentacao,
+        forma: 'OUTRO',
+      );
+      final id = await txn.insert('movimentacao', movimentacao.toMap());
+      final linhas = await txn.update('lancamento', {'status': 'EFETIVADO'},
+        where: "id = ? AND status = 'PENDENTE' AND origem IN ('MANUAL', 'RECORRENCIA')",
+        whereArgs: [lancamentoId]);
+      if (linhas != 1) {
+        throw StateError('Não foi possível efetivar o lançamento.');
+      }
+      return MovimentacaoModel(
+        id: id,
+        lancamentoId: lancamentoId,
+        valor: valor,
+        dataMovimentacao: dataMovimentacao,
+        forma: 'OUTRO',
+      );
+    });
+  }
+
+  // Desfaz uma efetivação comum sem excluir o lançamento original.
+  Future<void> reverterEfetivacao(int lancamentoId) async {
+    if (lancamentoId <= 0) {
+      throw ArgumentError('ID do lançamento inválido.');
+    }
+    final db = await _obterBanco();
+    await db.transaction((txn) async {
+      final registros = await txn.query('lancamento',
+        where: 'id = ?', whereArgs: [lancamentoId]);
+      if (registros.isEmpty) {
+        throw ArgumentError('Lançamento não encontrado.');
+      }
+      final lancamento = registros.single;
+      if (!['MANUAL', 'RECORRENCIA'].contains(lancamento['origem'])) {
+        throw ArgumentError('Pagamentos de faturas não podem ser revertidos por este fluxo.');
+      }
+      if (lancamento['status'] != 'EFETIVADO') {
+        throw ArgumentError('Somente lançamentos efetivados podem ser revertidos.');
+      }
+      final movimentos = await txn.query('movimentacao',
+        where: 'lancamento_id = ?', whereArgs: [lancamentoId]);
+      if (movimentos.length != 1 ||
+          movimentos.single['valor'] != lancamento['valor_previsto']) {
+        throw StateError('Movimentação associada ausente ou inconsistente.');
+      }
+      final removidas = await txn.delete('movimentacao',
+        where: 'id = ? AND lancamento_id = ?',
+        whereArgs: [movimentos.single['id'], lancamentoId]);
+      if (removidas != 1) {
+        throw StateError('Não foi possível remover a movimentação.');
+      }
+      final linhas = await txn.update('lancamento', {'status': 'PENDENTE'},
+        where: "id = ? AND status = 'EFETIVADO' AND origem IN ('MANUAL', 'RECORRENCIA')",
+        whereArgs: [lancamentoId]);
+      if (linhas != 1) {
+        throw StateError('Não foi possível retornar o lançamento para pendente.');
+      }
+    });
+  }
+
   // Registra o pagamento integral de uma fatura.
   // Todas as verificacoes financeiras ocorrem
   // dentro da mesma transacao SQLite.

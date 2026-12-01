@@ -1,4 +1,5 @@
 import 'competencia_service.dart';
+import 'movimentacao_service.dart';
 import '../repositories/recorrencia_repository.dart';
 import '../models/lancamento_model.dart';
 import '../models/categoria_model.dart';
@@ -15,6 +16,11 @@ class LancamentoService {
     CategoriaRepository? categoriaRepository,
     this.recorrencias,
   }) : _categoriaRepository = categoriaRepository ?? CategoriaRepository();
+
+  MovimentacaoService criarServicoMovimentacao() => MovimentacaoService(
+    _repository.criarRepositorioMovimentacao(),
+    lancamentoRepository: _repository,
+  );
 
   // Categorias disponiveis para o formulario (inclui categoria inativa
   // apenas quando ela ja pertence ao lancamento em edicao).
@@ -183,6 +189,18 @@ class LancamentoService {
       limite: limite,
       deslocamento: deslocamento,
     );
+  }
+
+  // Consulta os totais financeiros de toda a competência selecionada.
+  Future<({int receitasRecebidas, int receitasPendentes,
+      int despesasPagas, int despesasPendentes})> obterTotaisSituacao({
+    required int ano,
+    required int mes,
+  }) async {
+    final horizonte = CompetenciaService.horizonteAnual(ano);
+    CompetenciaService.intervalo(ano: ano, mes: mes);
+    await recorrencias?.gerarAte(horizonte);
+    return _repository.obterTotaisSituacao(ano: ano, mes: mes);
   }
 
   // Busca um lançamento e verifica se ele existe.

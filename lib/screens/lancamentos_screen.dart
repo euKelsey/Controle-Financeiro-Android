@@ -13,8 +13,9 @@ class LancamentosScreen extends StatefulWidget {
   final int revisaoDados;
   final LancamentoService? service;
   final MovimentacaoService? movimentacaoService;
+  final VoidCallback? onDadosAlterados;
 
-  const LancamentosScreen({super.key, this.service, this.movimentacaoService, this.revisaoDados = 0});
+  const LancamentosScreen({super.key, this.service, this.movimentacaoService, this.onDadosAlterados, this.revisaoDados = 0});
 
   @override
   State<LancamentosScreen> createState() => _LancamentosScreenState();
@@ -30,6 +31,10 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
   }
 
   late final LancamentoService _service;
+  late final MovimentacaoService _movimentacaoService;
+  final Set<int> _processando = {};
+  late Future<({int receitasRecebidas, int receitasPendentes,
+      int despesasPagas, int despesasPendentes})> _totais;
   late Future<List<LancamentoModel>> _lancamentos;
   late int _ano;
   late int _mes;
@@ -49,10 +54,13 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     _ano = hoje.ano;
     _mes = hoje.mes;
     _service = widget.service ?? LancamentoService(LancamentoRepository(), recorrencias: RecorrenciaRepository());
+    _movimentacaoService = widget.movimentacaoService ?? _service.criarServicoMovimentacao();
     _recarregarSemSetState();
   }
 
   void _recarregarSemSetState() {
+    final ano = _ano;
+    final mes = _mes;
     _lancamentos = _service.listarPorPeriodo(
       ano: _ano,
       mes: _mes,
@@ -60,6 +68,9 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
       status: _status,
       limite: _limite,
     );
+    // Aguarda a geração de recorrências da listagem antes de consultar os totais.
+    _totais = _lancamentos.then((_) =>
+        _service.obterTotaisSituacao(ano: ano, mes: mes));
   }
 
   void _atualizar() {
@@ -69,7 +80,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
   Future<void> _atualizarPorGesto() async {
     setState(_recarregarSemSetState);
     try {
-      await _lancamentos;
+      await Future.wait([_lancamentos, _totais]);
     } catch (_) {
       // O FutureBuilder exibe o estado de erro.
     }
@@ -180,6 +191,103 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     }
   }
 
+  Future<void> _alternarEfetivacao(LancamentoModel lancamento) async {
+    final id = lancamento.id;
+    if (id == null || lancamento.origem == 'FATURA' ||
+        lancamento.status == 'CANCELADO' || _processando.contains(id)) {
+      return;
+    }
+    setState(() => _processando.add(id));
+    try {
+      final receita = lancamento.tipo == 'RECEITA';
+      if (lancamento.status == 'EFETIVADO') {
+        final confirmado = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(receita ? 'Desfazer recebimento?' : 'Desfazer pagamento?'),
+            content: const Text('A movimentação registrada será removida e o lançamento voltará a ficar pendente. O lançamento original será preservado.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Voltar')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Confirmar reversão')),
+            ],
+          ),
+        );
+        if (confirmado != true || !mounted) return;
+        await _movimentacaoService.reverterEfetivacao(id);
+      } else {
+        await _movimentacaoService.efetivarRapidamente(id);
+      }
+      if (mounted) {
+        _atualizar();
+        widget.onDadosAlterados?.call();
+      }
+    } catch (erro) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível alterar a situação: $erro')),
+        );
+        _atualizar();
+      }
+    } finally {
+      if (mounted) setState(() => _processando.remove(id));
+    }
+  }
+
+  Widget _indicador(String titulo, int valor, Color cor) => Expanded(
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titulo, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(_moeda(valor), style: TextStyle(color: cor, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    ),
+  );
+
+  Widget _resumoSituacao() => FutureBuilder<({int receitasRecebidas,
+      int receitasPendentes, int despesasPagas, int despesasPendentes})>(
+    future: _totais,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const LinearProgressIndicator();
+      }
+      if (snapshot.hasError || !snapshot.hasData) {
+        return const Text('Não foi possível carregar os totais.');
+      }
+      final totais = snapshot.data!;
+      final receita = AppTheme.corReceita(context);
+      final despesa = AppTheme.corDespesa(context);
+      return Card(
+        key: const ValueKey('resumo-situacao'),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Text('Resumo da competência', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              Row(children: [
+                _indicador('Receitas recebidas', totais.receitasRecebidas, receita),
+                _indicador('Receitas pendentes', totais.receitasPendentes, receita),
+              ]),
+              Row(children: [
+                _indicador('Despesas pagas', totais.despesasPagas, despesa),
+                _indicador('Despesas pendentes', totais.despesasPendentes, despesa),
+              ]),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
   Widget _linha(LancamentoModel lancamento) {
     final cores = Theme.of(context).colorScheme;
     final receita = lancamento.tipo == 'RECEITA';
@@ -195,7 +303,21 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               receita ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
               color: cor,
             ),
-            const SizedBox(width: 12),
+            if (lancamento.origem != 'FATURA' &&
+                lancamento.status != 'CANCELADO' && lancamento.id != null)
+              Tooltip(
+                message: lancamento.status == 'EFETIVADO'
+                    ? (receita ? 'Desfazer recebimento' : 'Desfazer pagamento')
+                    : (receita ? 'Marcar como recebido' : 'Marcar como pago'),
+                child: Checkbox(
+                  key: ValueKey('efetivacao-${lancamento.id}'),
+                  value: lancamento.status == 'EFETIVADO',
+                  onChanged: _processando.contains(lancamento.id)
+                      ? null : (_) => _alternarEfetivacao(lancamento),
+                ),
+              )
+            else
+              const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,49 +458,54 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               ),
             ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _tipo ?? 'TODOS',
-                  decoration: const InputDecoration(labelText: 'Tipo'),
-                  items: const [
-                    DropdownMenuItem(value: 'TODOS', child: Text('Todos')),
-                    DropdownMenuItem(value: 'RECEITA', child: Text('Receitas')),
-                    DropdownMenuItem(value: 'DESPESA', child: Text('Despesas')),
-                  ],
-                  onChanged: (valor) {
-                    setState(() {
-                      _tipo = valor == 'TODOS' ? null : valor;
-                      _limite = 100;
-                      _recarregarSemSetState();
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _status ?? 'TODOS',
-                  decoration: const InputDecoration(labelText: 'Situação'),
-                  items: const [
-                    DropdownMenuItem(value: 'TODOS', child: Text('Todas')),
-                    DropdownMenuItem(value: 'PENDENTE', child: Text('Pendentes')),
-                    DropdownMenuItem(value: 'EFETIVADO', child: Text('Efetivados')),
-                    DropdownMenuItem(value: 'CANCELADO', child: Text('Cancelados')),
-                  ],
-                  onChanged: (valor) {
-                    setState(() {
-                      _status = valor == 'TODOS' ? null : valor;
-                      _limite = 100;
-                      _recarregarSemSetState();
-                    });
-                  },
-                ),
-              ),
+          DropdownButtonFormField<String>(
+            initialValue: _tipo ?? 'TODOS',
+            decoration: const InputDecoration(labelText: 'Tipo'),
+            items: const [
+              DropdownMenuItem(value: 'TODOS', child: Text('Todos')),
+              DropdownMenuItem(value: 'RECEITA', child: Text('Receitas')),
+              DropdownMenuItem(value: 'DESPESA', child: Text('Despesas')),
             ],
+            onChanged: (valor) {
+              setState(() {
+                _tipo = valor == 'TODOS' ? null : valor;
+                _limite = 100;
+                _recarregarSemSetState();
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final filtro in const [
+                  (valor: 'TODOS', titulo: 'Todos'),
+                  (valor: 'PENDENTE', titulo: 'Pendentes'),
+                  (valor: 'EFETIVADO', titulo: 'Efetivados'),
+                  (valor: 'CANCELADO', titulo: 'Cancelados'),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('filtro-status-${filtro.valor}'),
+                    label: Text(filtro.titulo),
+                    selected: (_status ?? 'TODOS') == filtro.valor,
+                    onSelected: (selecionado) {
+                      if (!selecionado) return;
+                      setState(() {
+                        _status = filtro.valor == 'TODOS' ? null : filtro.valor;
+                        _limite = 100;
+                        _recarregarSemSetState();
+                      });
+                    },
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
+          _resumoSituacao(),
+          const SizedBox(height: 12),
           FutureBuilder<List<LancamentoModel>>(
             future: _lancamentos,
             builder: (context, snapshot) {

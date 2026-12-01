@@ -29,6 +29,28 @@ class MovimentacaoService {
     }
   }
 
+  // Marca um lançamento como pago ou recebido na data local atual.
+  // A origem, o status e o valor são conferidos na transação do Repository.
+  Future<MovimentacaoModel> efetivarRapidamente(int lancamentoId) {
+    if (lancamentoId <= 0) {
+      throw ArgumentError('ID do lançamento inválido.');
+    }
+    final data = DateTime.now().toIso8601String().substring(0, 10);
+    _validarData(data);
+    return _repository.efetivarRapidamente(
+      lancamentoId: lancamentoId,
+      dataMovimentacao: data,
+    );
+  }
+
+  // Corrige uma efetivação, mantendo o lançamento e sua competência.
+  Future<void> reverterEfetivacao(int lancamentoId) async {
+    if (lancamentoId <= 0) {
+      throw ArgumentError('ID do lançamento inválido.');
+    }
+    await _repository.reverterEfetivacao(lancamentoId);
+  }
+
   // Valida e registra um pagamento ou recebimento.
   Future<MovimentacaoModel> cadastrarMovimentacao({
     required int lancamentoId,

@@ -21,6 +21,18 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 // O SQLite real continua coberto pelos testes de integracao no Android.
 class _LancamentosVazios extends LancamentoRepository {
   @override
+  Future<({int receitasRecebidas, int receitasPendentes,
+      int despesasPagas, int despesasPendentes})> obterTotaisSituacao({
+    required int ano, required int mes,
+  }) async => (receitasRecebidas: 0, receitasPendentes: 0,
+      despesasPagas: 0, despesasPendentes: 0);
+
+  @override
+  Future<List<LancamentoModel>> listarVencimentosPorPeriodo({
+    required int ano, required int mes, int limite = 5,
+  }) async => [];
+
+  @override
   Future<({int receitas, int despesas, int saldoPrevisto})> obterResumoMensal({
     required int ano, required int mes,
   }) async => (receitas: 0, despesas: 0, saldoPrevisto: 0);
