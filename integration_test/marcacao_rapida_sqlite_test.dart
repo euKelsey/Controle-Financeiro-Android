@@ -272,4 +272,99 @@ void main() {
     expect((await lancamentos.buscarPorId(id))!.status, 'EFETIVADO');
     expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
   });
+
+  testWidgets('rollback da efetivação quando atualização de status falha', (_) async {
+    final id = await lancar();
+    final antes = await db.query('lancamento');
+    await db.execute("""
+      CREATE TRIGGER falha_efetivacao BEFORE UPDATE OF status ON lancamento
+      WHEN NEW.status = 'EFETIVADO'
+      BEGIN SELECT RAISE(ABORT, 'falha de teste'); END
+    """);
+    await expectLater(service.efetivarRapidamente(id), throwsA(isA<DatabaseException>()));
+    expect(await db.query('lancamento'), antes);
+    expect(await db.query('movimentacao'), isEmpty);
+    await db.execute('DROP TRIGGER falha_efetivacao');
+    await service.efetivarRapidamente(id);
+    expect(await db.query('movimentacao'), hasLength(1));
+  });
+
+  testWidgets('rollback da reversão restaura movimentação removida', (_) async {
+    final id = await lancar();
+    await service.efetivarRapidamente(id);
+    final antes = await db.query('lancamento');
+    final antesMov = await db.query('movimentacao');
+    await db.execute("""
+      CREATE TRIGGER falha_reversao BEFORE UPDATE OF status ON lancamento
+      WHEN NEW.status = 'PENDENTE'
+      BEGIN SELECT RAISE(ABORT, 'falha de teste'); END
+    """);
+    await expectLater(service.reverterEfetivacao(id), throwsA(isA<DatabaseException>()));
+    expect(await db.query('lancamento'), antes);
+    expect(await db.query('movimentacao'), antesMov);
+    await db.execute('DROP TRIGGER falha_reversao');
+    await service.reverterEfetivacao(id);
+    expect(await db.query('movimentacao'), isEmpty);
+  });
+
+  testWidgets('rollback quando inserção da movimentação falha', (_) async {
+    final id = await lancar();
+    final antes = await db.query('lancamento');
+    await db.execute("""
+      CREATE TRIGGER falha_insercao BEFORE INSERT ON movimentacao
+      BEGIN SELECT RAISE(ABORT, 'falha de teste'); END
+    """);
+    await expectLater(service.efetivarRapidamente(id), throwsA(isA<DatabaseException>()));
+    expect(await db.query('lancamento'), antes);
+    expect(await db.query('movimentacao'), isEmpty);
+  });
+
+  testWidgets('rollback quando exclusão da movimentação falha', (_) async {
+    final id = await lancar();
+    await service.efetivarRapidamente(id);
+    final antes = await db.query('lancamento');
+    final antesMov = await db.query('movimentacao');
+    await db.execute("""
+      CREATE TRIGGER falha_exclusao BEFORE DELETE ON movimentacao
+      BEGIN SELECT RAISE(ABORT, 'falha de teste'); END
+    """);
+    await expectLater(service.reverterEfetivacao(id), throwsA(isA<DatabaseException>()));
+    expect(await db.query('lancamento'), antes);
+    expect(await db.query('movimentacao'), antesMov);
+  });
+
+  testWidgets('duas efetivações simultâneas geram somente uma movimentação', (_) async {
+    final id = await lancar();
+    Future<bool> tentar() async {
+      try {
+        await service.efetivarRapidamente(id);
+        return true;
+      } on ArgumentError {
+        return false;
+      }
+    }
+    final resultados = await Future.wait([tentar(), tentar()]);
+    expect(resultados, unorderedEquals([true, false]));
+    expect(await db.query('movimentacao'), hasLength(1));
+    expect((await lancamentos.buscarPorId(id))!.status, 'EFETIVADO');
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
+
+  testWidgets('duas reversões simultâneas removem somente uma movimentação', (_) async {
+    final id = await lancar();
+    await service.efetivarRapidamente(id);
+    Future<bool> tentar() async {
+      try {
+        await service.reverterEfetivacao(id);
+        return true;
+      } on ArgumentError {
+        return false;
+      }
+    }
+    final resultados = await Future.wait([tentar(), tentar()]);
+    expect(resultados, unorderedEquals([true, false]));
+    expect(await db.query('movimentacao'), isEmpty);
+    expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
 }
