@@ -9,8 +9,20 @@ class DatabaseHelper {
 
   static Database? _banco;
 
+  // Serializa as operações de abertura e fechamento da conexão.
+  static Future<void> _filaConexao = Future<void>.value();
+
+  static Future<T> _serializarConexao<T>(Future<T> Function() acao) {
+    final operacao = _filaConexao.then((_) => acao());
+    // Uma falha não impede as próximas operações da fila.
+    _filaConexao = operacao.then<void>((_) {}, onError: (Object erro, StackTrace pilha) {});
+    return operacao;
+  }
+
   // Abre o banco existente ou cria um novo.
-  static Future<Database> obterBanco() async {
+  static Future<Database> obterBanco() => _serializarConexao(_abrirBanco);
+
+  static Future<Database> _abrirBanco() async {
     if (_banco != null && _banco!.isOpen) {
       return _banco!;
     }
@@ -27,6 +39,17 @@ class DatabaseHelper {
 
     return _banco!;
   }
+
+  // Mantém a conexão aberta e usa uma transação SQLite para obter
+  // uma visão consistente dos dados ou restaurá-los atomicamente.
+  // O callback deve usar somente a transação recebida, sem chamar
+  // obterBanco, fecharBanco ou repositories que abram outra transação.
+  static Future<T> executarTransacaoBackup<T>(
+    Future<T> Function(Transaction txn) operacao,
+  ) => _serializarConexao(() async {
+    final banco = await _abrirBanco();
+    return banco.transaction(operacao, exclusive: true);
+  });
 
   // Define o caminho do banco no Android.
   static Future<String> obterCaminhoBanco() async {
@@ -81,11 +104,11 @@ class DatabaseHelper {
   }
 
   // Fecha a conexão quando necessário.
-  static Future<void> fecharBanco() async {
+  static Future<void> fecharBanco() => _serializarConexao(() async {
     if (_banco != null && _banco!.isOpen) {
       await _banco!.close();
     }
 
     _banco = null;
-  }
+  });
 }
