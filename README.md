@@ -1,13 +1,13 @@
 # Controle Financeiro Android
 
-![Versão](https://img.shields.io/badge/versão-1.0.1-success?style=flat-square)
+![Versão](https://img.shields.io/badge/versão-1.0.2-orange?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-027DFD?style=flat-square&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-17638B?style=flat-square&logo=sqlite&logoColor=white)
 
 Aplicativo pessoal de gerenciamento financeiro para Android, desenvolvido para organizar receitas, despesas, cartões de crédito e faturas, com acompanhamento mensal e anual.
 
-**Status:** versão 1.0.1 funcional, disponível para instalação e em fase de utilização prática.
+**Status:** versão 1.0.2 em preparação para publicação. A versão 1.0.1 permanece disponível para instalação até a nova release.
 
 ## Download e instalação
 
@@ -15,7 +15,7 @@ Aplicativo pessoal de gerenciamento financeiro para Android, desenvolvido para o
 
 - APK release assinado digitalmente (51,7 MB).
 - Baixe o arquivo no dispositivo Android e autorize a instalação pelo aplicativo de origem, se solicitado pelo sistema.
-- Os dados são armazenados localmente. Backup e restauração ainda estão no planejamento; desinstalar o aplicativo pode apagar os dados.
+- Os dados são armazenados localmente. A versão 1.0.2 inclui backup e restauração manual em JSON; os arquivos não são criptografados. Mantenha-os em local privado. Não desinstale o aplicativo para atualizar, pois isso pode apagar os dados.
 
 ## Funcionalidades
 
@@ -26,6 +26,11 @@ Aplicativo pessoal de gerenciamento financeiro para Android, desenvolvido para o
 - Dashboard mensal e anual com previsão dos 12 meses.
 - Gráfico interativo de receitas e despesas e detalhamento mensal.
 - Vencimentos filtrados pelo mês selecionado.
+- Detalhamento de receitas, despesas e compras por cartão em telas dedicadas.
+- Limite disponível calculado considerando compras ainda não pagas.
+- Backup e restauração manual dos dados, com validação e transação SQLite.
+- Competência financeira do dia 10 ao dia 9 do mês seguinte; faturas mantêm seu próprio ciclo.
+- Marcação rápida de pagamentos e recebimentos, reversão confirmada e filtros de situação.
 - Temas claro e escuro, calendários em português e datas padronizadas.
 
 ## Arquitetura
@@ -56,13 +61,13 @@ flutter run
 
 ## Qualidade e testes
 
-Resultados registrados na release v1.0.1:
+Resultados registrados durante a preparação da v1.0.2:
 
 | Suite | Testes aprovados |
 |---|---:|
-| Unitários e de interface | 58 |
-| Integração | 50 |
-| Total | 108 |
+| Unitários e de interface | 121 |
+| Integração | 131 |
+| Total | 252 |
 
 Análise estática sem erros ou avisos de nível warning.
 
@@ -74,10 +79,12 @@ flutter test integration_test
 
 Os testes de integração exigem um dispositivo ou emulador compatível.
 
+Consulte o [histórico de alterações](CHANGELOG.md).
+
 ## Próximos passos
 
-- Utilização prática e correções incrementais nas versões 1.0.2 e 1.0.3.
-- Backup e restauração dos dados.
+- Validação prática da versão 1.0.2 no dispositivo físico.
+- Proteção dos backups e reforço da preservação de dados em atualizações na versão 1.0.3.
 - Revisão de dependências, arquitetura, segurança e desempenho.
 - Avaliação futura de uma versão para iOS.
 
