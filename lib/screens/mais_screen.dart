@@ -9,7 +9,13 @@ class MaisScreen extends StatelessWidget {
   final VoidCallback? onDadosRestaurados;
   final BackupService? backupService;
 
-  const MaisScreen({super.key, this.onDadosRestaurados, this.backupService});
+  final Future<String?> Function()? selecionarBackup;
+  final Future<String?> Function(String nome, String conteudo)? salvarBackup;
+
+  const MaisScreen({
+    super.key, this.onDadosRestaurados, this.backupService,
+    this.selecionarBackup, this.salvarBackup,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +49,8 @@ class MaisScreen extends StatelessWidget {
               final restaurado = await Navigator.of(context).push<bool>(
                 MaterialPageRoute(builder: (_) => BackupScreen(
                   service: backupService ?? BackupService(),
+                  selecionarBackup: selecionarBackup,
+                  salvarBackup: salvarBackup,
                 )),
               );
               if (restaurado == true && context.mounted) {
