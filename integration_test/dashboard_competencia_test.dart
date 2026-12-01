@@ -115,6 +115,14 @@ void main() {
     expect(find.text('Despesa janeiro dia dez'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
+    // O Dashboard preserva a posição de rolagem ao retornar dos detalhes.
+    // O seletor pode estar fora da árvore de widgets do ListView.
+    expect(find.text('Despesas do mês'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byTooltip('Próximo mês'), -250,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 20,
+    );
     await tocar(tester, find.byTooltip('Próximo mês'));
     expect(find.text('10/01/2027 a 09/02/2027'), findsOneWidget);
     expect(resumo('resumo-Despesas', 'R\$ 500,00'), findsOneWidget);
