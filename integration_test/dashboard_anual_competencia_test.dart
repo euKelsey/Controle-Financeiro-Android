@@ -91,6 +91,9 @@ void main() {
     final dezembro = find.byKey(const ValueKey('mes-12'));
     await tester.scrollUntilVisible(dezembro, 250,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(dezembro);
+    await tester.pumpAndSettle();
+    expect(dezembro.hitTestable(), findsOneWidget);
     await tester.tap(dezembro);
     await tester.pumpAndSettle();
     expect(find.text('Dezembro de $ano'), findsOneWidget);
@@ -102,6 +105,9 @@ void main() {
     final proximo = find.byTooltip('Próximo ano');
     await tester.scrollUntilVisible(proximo, -250,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(proximo);
+    await tester.pumpAndSettle();
+    expect(proximo.hitTestable(), findsOneWidget);
     await tester.tap(proximo);
     await tester.pumpAndSettle();
     expect(texto('ano-selecionado'), '${ano + 1}');
