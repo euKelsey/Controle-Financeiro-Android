@@ -393,4 +393,22 @@ class BackupService {
       return caminhoPreventivo;
     });
   }
+
+  Future<List<File>> listarPreventivos() async {
+    final pasta = await _pastaPreventiva();
+    if (!await pasta.exists()) return [];
+    final arquivos = <File>[];
+    await for (final item in pasta.list(followLinks: false)) {
+      if (item is Directory && p.basename(item.path).startsWith('restauracao_')) {
+        final arquivo = File(p.join(item.path, 'backup.json'));
+        if (await arquivo.exists()) arquivos.add(arquivo);
+      }
+    }
+    final datas = <String, DateTime>{};
+    for (final arquivo in arquivos) {
+      datas[arquivo.path] = await arquivo.lastModified();
+    }
+    arquivos.sort((a, b) => datas[b.path]!.compareTo(datas[a.path]!));
+    return arquivos;
+  }
 }
