@@ -43,6 +43,14 @@ class MovimentacaoService {
     );
   }
 
+  // Corrige uma efetivação, mantendo o lançamento e sua competência.
+  Future<void> reverterEfetivacao(int lancamentoId) async {
+    if (lancamentoId <= 0) {
+      throw ArgumentError('ID do lançamento inválido.');
+    }
+    await _repository.reverterEfetivacao(lancamentoId);
+  }
+
   // Valida e registra um pagamento ou recebimento.
   Future<MovimentacaoModel> cadastrarMovimentacao({
     required int lancamentoId,
