@@ -6,12 +6,15 @@ import 'cartoes_screen.dart';
 import 'mais_screen.dart';
 import '../repositories/fatura_repository.dart';
 import '../services/fatura_service.dart';
+import '../services/backup_service.dart';
 
 class HomeScreen extends StatefulWidget {
   final FaturaService? faturaService;
   final DashboardScreen Function(int)? dashboardBuilder;
   final LancamentosScreen Function(int)? lancamentosBuilder;
   final CartoesScreen Function(int)? cartoesBuilder;
+  final BackupService? backupService;
+  final Future<String?> Function()? selecionarBackup;
   final ThemeMode temaAtual;
   final ValueChanged<ThemeMode> onTemaAlterado;
 
@@ -21,6 +24,8 @@ class HomeScreen extends StatefulWidget {
     this.dashboardBuilder,
     this.lancamentosBuilder,
     this.cartoesBuilder,
+    this.backupService,
+    this.selecionarBackup,
     required this.temaAtual,
     required this.onTemaAlterado,
   });
@@ -99,7 +104,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         LancamentosScreen(revisaoDados: _revisaoDados),
     widget.cartoesBuilder?.call(_revisaoDados) ??
         CartoesScreen(revisaoDados: _revisaoDados),
-    MaisScreen(onDadosRestaurados: _atualizarAposRestauracao),
+    MaisScreen(
+      onDadosRestaurados: _atualizarAposRestauracao,
+      backupService: widget.backupService,
+      selecionarBackup: widget.selecionarBackup,
+    ),
   ];
 
   IconData _iconeTema() {
