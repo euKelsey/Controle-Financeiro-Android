@@ -158,4 +158,118 @@ void main() {
     expect(await db.query('movimentacao'), isEmpty);
     expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
   });
+
+  testWidgets('reverte despesa preservando todos os dados do lançamento', (_) async {
+    final id = await lancar();
+    final antes = (await lancamentos.buscarPorId(id))!.toMap();
+    await service.efetivarRapidamente(id);
+    await service.reverterEfetivacao(id);
+    expect((await lancamentos.buscarPorId(id))!.toMap(), antes);
+    expect(await movimentos.buscarPorLancamentoId(id), isNull);
+    expect(await movimentos.listar(), isEmpty);
+    expect((await lancamentos.obterResumoMensal(ano: 2026, mes: 11)).despesas, 15000);
+    expect((await lancamentos.listarVencimentosPorPeriodo(ano: 2026, mes: 11)).single.id, id);
+  });
+
+  testWidgets('reverte receita registrada pelo fluxo convencional', (_) async {
+    final id = await lancar(tipo: 'RECEITA', valor: 500000);
+    await service.cadastrarMovimentacao(
+      lancamentoId: id, valor: 500000, dataMovimentacao: '2026-12-01',
+      forma: 'PIX', observacao: 'Recebimento original',
+    );
+    await service.reverterEfetivacao(id);
+    expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
+    expect(await movimentos.buscarPorLancamentoId(id), isNull);
+    expect((await lancamentos.obterResumoMensal(ano: 2026, mes: 11)).receitas, 500000);
+  });
+
+  testWidgets('reverte apenas a ocorrência recorrente selecionada', (_) async {
+    final regra = await db.insert('recorrencia', {
+      'tipo_lancamento': 'DESPESA', 'descricao': 'Internet', 'valor': 15000,
+      'categoria_id': 1, 'periodicidade': 'MENSAL', 'data_inicio': '2026-12-09',
+      'dia_referencia': 9,
+    });
+    final id = await lancar(recorrenciaId: regra);
+    final futura = await lancar(recorrenciaId: regra, data: '2027-01-09');
+    final outra = await lancar(valor: 25000);
+    await service.efetivarRapidamente(id);
+    await service.efetivarRapidamente(outra);
+    final antesRegra = await db.query('recorrencia');
+    final antesFutura = (await lancamentos.buscarPorId(futura))!.toMap();
+    final antesOutra = (await lancamentos.buscarPorId(outra))!.toMap();
+    final antesMov = (await movimentos.buscarPorLancamentoId(outra))!.toMap();
+    await service.reverterEfetivacao(id);
+    expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
+    expect(await movimentos.buscarPorLancamentoId(id), isNull);
+    expect(await db.query('recorrencia'), antesRegra);
+    expect((await lancamentos.buscarPorId(futura))!.toMap(), antesFutura);
+    expect((await lancamentos.buscarPorId(outra))!.toMap(), antesOutra);
+    expect((await movimentos.buscarPorLancamentoId(outra))!.toMap(), antesMov);
+  });
+
+  testWidgets('permite efetivar novamente após reversão sem duplicar', (_) async {
+    final id = await lancar();
+    await service.efetivarRapidamente(id);
+    await service.reverterEfetivacao(id);
+    final nova = await service.efetivarRapidamente(id);
+    expect(nova.valor, 15000);
+    expect(await db.query('movimentacao'), hasLength(1));
+    expect((await lancamentos.buscarPorId(id))!.status, 'EFETIVADO');
+  });
+
+  testWidgets('bloqueia reversão de pendente, cancelado e inexistente', (_) async {
+    final pendente = await lancar();
+    final cancelado = await lancar(status: 'CANCELADO');
+    final antes = await db.query('lancamento', orderBy: 'id');
+    for (final id in [pendente, cancelado, 999, 0]) {
+      await expectLater(service.reverterEfetivacao(id), throwsArgumentError);
+    }
+    expect(await db.query('lancamento', orderBy: 'id'), antes);
+    expect(await db.query('movimentacao'), isEmpty);
+  });
+
+  testWidgets('bloqueia reversão repetida', (_) async {
+    final id = await lancar();
+    await service.efetivarRapidamente(id);
+    await service.reverterEfetivacao(id);
+    await expectLater(service.reverterEfetivacao(id), throwsArgumentError);
+    expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
+    expect(await db.query('movimentacao'), isEmpty);
+  });
+
+  testWidgets('bloqueia reversão quando movimentação está ausente ou inconsistente', (_) async {
+    final ausente = await lancar(status: 'EFETIVADO');
+    final divergente = await lancar(status: 'EFETIVADO');
+    await movimentos.inserir(MovimentacaoModel(
+      lancamentoId: divergente, valor: 100, dataMovimentacao: '2026-12-01', forma: 'PIX'));
+    final antes = await db.query('lancamento', orderBy: 'id');
+    final antesMov = await db.query('movimentacao');
+    for (final id in [ausente, divergente]) {
+      await expectLater(service.reverterEfetivacao(id), throwsStateError);
+    }
+    expect(await db.query('lancamento', orderBy: 'id'), antes);
+    expect(await db.query('movimentacao'), antesMov);
+  });
+
+  testWidgets('bloqueia reversão de fatura efetivada preservando seu pagamento', (_) async {
+    final cartao = await db.insert('cartao', {
+      'nome': 'Teste', 'instituicao': 'Teste', 'limite_total': 100000,
+      'dia_fechamento': 20, 'dia_vencimento': 5,
+    });
+    final fatura = await db.insert('fatura', {
+      'cartao_id': cartao, 'mes_referencia': '2026-12',
+      'data_fechamento': '2026-11-20', 'data_vencimento': '2026-12-05',
+      'status': 'FECHADA',
+    });
+    final id = await lancar(faturaId: fatura, data: '2026-12-05', status: 'EFETIVADO');
+    await movimentos.inserir(MovimentacaoModel(
+      lancamentoId: id, valor: 15000, dataMovimentacao: '2026-12-05', forma: 'PIX'));
+    final antes = await db.query('fatura');
+    final antesMov = await db.query('movimentacao');
+    await expectLater(service.reverterEfetivacao(id), throwsArgumentError);
+    expect(await db.query('fatura'), antes);
+    expect(await db.query('movimentacao'), antesMov);
+    expect((await lancamentos.buscarPorId(id))!.status, 'EFETIVADO');
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
 }
