@@ -276,4 +276,80 @@ class BackupService {
     }
     return Map.unmodifiable(resultado);
   }
+
+  // Substitui os registros em uma unica transacao. Qualquer excecao
+  // deve sair do callback para que o SQLite execute o rollback.
+  Future<void> restaurarDados(String conteudo) async {
+    final dados = validarBackup(conteudo);
+    await _transacao<void>((txn) async {
+      final versao = Sqflite.firstIntValue(
+        await txn.rawQuery('PRAGMA user_version'),
+      );
+      if (versao != DatabaseHelper.versaoBanco) {
+        throw StateError('Versão do banco incompatível com a restauração.');
+      }
+      final chaves = Sqflite.firstIntValue(
+        await txn.rawQuery('PRAGMA foreign_keys'),
+      );
+      if (chaves != 1) {
+        throw StateError('As chaves estrangeiras devem estar habilitadas.');
+      }
+      final existentes = await txn.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
+      );
+      final nomes = existentes.map((linha) => linha['name']).toSet();
+      if (nomes.length != tabelas.length ||
+          !nomes.containsAll(tabelas)) {
+        throw StateError('Estrutura do banco incompatível com a restauração.');
+      }
+      for (final tabela in tabelas) {
+        final campos = await txn.rawQuery('PRAGMA table_info($tabela)');
+        final nomesCampos = campos.map((linha) => linha['name']).toSet();
+        final esperados = _colunas[tabela]!.keys;
+        if (nomesCampos.length != esperados.length ||
+            !nomesCampos.containsAll(esperados)) {
+          throw StateError('Colunas incompatíveis em $tabela.');
+        }
+      }
+
+      // Filhos antes dos pais, sem desabilitar as restricoes.
+      for (final tabela in tabelas.reversed) {
+        await txn.delete(tabela);
+      }
+
+      // Pais antes dos filhos; nenhuma linha pode ser ignorada.
+      for (final tabela in tabelas) {
+        final lote = txn.batch();
+        for (final linha in dados[tabela]!) {
+          lote.insert(tabela, linha, conflictAlgorithm: ConflictAlgorithm.abort);
+        }
+        await lote.commit(noResult: true);
+      }
+
+      for (final tabela in tabelas) {
+        final gravados = await txn.query(tabela, orderBy: 'id ASC');
+        final esperados = dados[tabela]!.toList()
+          ..sort((a, b) => (a['id'] as int).compareTo(b['id'] as int));
+        if (gravados.length != esperados.length) {
+          throw StateError('Quantidade de registros divergente em $tabela.');
+        }
+        for (var i = 0; i < gravados.length; i++) {
+          for (final campo in _colunas[tabela]!.keys) {
+            if (gravados[i][campo] != esperados[i][campo]) {
+              throw StateError('Registro divergente em $tabela.');
+            }
+          }
+        }
+      }
+      final integridade = await txn.rawQuery('PRAGMA integrity_check');
+      if (integridade.length != 1 ||
+          integridade.single.values.single != 'ok') {
+        throw StateError('Falha na integridade do banco restaurado.');
+      }
+      if ((await txn.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) {
+        throw StateError('Relacionamentos inválidos no banco restaurado.');
+      }
+    });
+  }
 }
