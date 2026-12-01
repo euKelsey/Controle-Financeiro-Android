@@ -148,10 +148,10 @@ void main() {
           'status': status, 'origem': 'MANUAL',
         });
       }
-      await lancar('RECEITA', 'Salário teste', 500000, receitaId, data(5), 'EFETIVADO');
-      await lancar('RECEITA', 'Receita cancelada', 1000, receitaId, data(6), 'CANCELADO');
-      await lancar('DESPESA', 'Despesa teste', 10000, categoriaId, data(5), 'EFETIVADO');
-      await lancar('DESPESA', 'Despesa cancelada', 1000, categoriaId, data(6), 'CANCELADO');
+      await lancar('RECEITA', 'Salário teste', 500000, receitaId, data(10), 'EFETIVADO');
+      await lancar('RECEITA', 'Receita cancelada', 1000, receitaId, data(11), 'CANCELADO');
+      await lancar('DESPESA', 'Despesa teste', 10000, categoriaId, data(10), 'EFETIVADO');
+      await lancar('DESPESA', 'Despesa cancelada', 1000, categoriaId, data(11), 'CANCELADO');
       final outroMes = DateTime(periodo.year, periodo.month + 1, 20);
       final vencimento = outroMes.toIso8601String().substring(0, 10);
       await db.update('fatura', {'data_vencimento': vencimento}, where: 'id = ?', whereArgs: [fatura1]);
