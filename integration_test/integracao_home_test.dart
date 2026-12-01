@@ -1,3 +1,4 @@
+import 'package:controle_financeiro_android/services/competencia_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,9 +42,9 @@ void main() {
     );
     try {
       final hoje = DateTime.now();
-      final mesRef = '${hoje.year.toString().padLeft(4, '0')}-'
-          '${hoje.month.toString().padLeft(2, '0')}';
-      final iso = '$mesRef-${hoje.day.toString().padLeft(2, '0')}';
+      final competencia = CompetenciaService.porData(hoje);
+      final mesRef = CompetenciaService.chave(ano: competencia.ano, mes: competencia.mes);
+      final iso = hoje.toIso8601String().substring(0, 10);
       final categoriaId = await db.insert('categoria', {
         'nome': 'Despesa integração', 'tipo': 'DESPESA', 'status': 'ATIVA',
       });
@@ -117,7 +118,7 @@ void main() {
 
       await tester.tap(find.widgetWithText(NavigationDestination, 'Início'));
       await tester.pumpAndSettle();
-      final resumo = await dashboard.obterResumoMensal(ano: hoje.year, mes: hoje.month);
+      final resumo = await dashboard.obterResumoMensal(ano: competencia.ano, mes: competencia.mes);
       expect(resumo.despesas, 14840);
       expect((await db.query('lancamento')).length, 2);
       expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
