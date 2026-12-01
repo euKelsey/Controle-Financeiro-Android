@@ -202,6 +202,46 @@ class MovimentacaoRepository {
     });
   }
 
+  // Desfaz uma efetivação comum sem excluir o lançamento original.
+  Future<void> reverterEfetivacao(int lancamentoId) async {
+    if (lancamentoId <= 0) {
+      throw ArgumentError('ID do lançamento inválido.');
+    }
+    final db = await _obterBanco();
+    await db.transaction((txn) async {
+      final registros = await txn.query('lancamento',
+        where: 'id = ?', whereArgs: [lancamentoId]);
+      if (registros.isEmpty) {
+        throw ArgumentError('Lançamento não encontrado.');
+      }
+      final lancamento = registros.single;
+      if (!['MANUAL', 'RECORRENCIA'].contains(lancamento['origem'])) {
+        throw ArgumentError('Pagamentos de faturas não podem ser revertidos por este fluxo.');
+      }
+      if (lancamento['status'] != 'EFETIVADO') {
+        throw ArgumentError('Somente lançamentos efetivados podem ser revertidos.');
+      }
+      final movimentos = await txn.query('movimentacao',
+        where: 'lancamento_id = ?', whereArgs: [lancamentoId]);
+      if (movimentos.length != 1 ||
+          movimentos.single['valor'] != lancamento['valor_previsto']) {
+        throw StateError('Movimentação associada ausente ou inconsistente.');
+      }
+      final removidas = await txn.delete('movimentacao',
+        where: 'id = ? AND lancamento_id = ?',
+        whereArgs: [movimentos.single['id'], lancamentoId]);
+      if (removidas != 1) {
+        throw StateError('Não foi possível remover a movimentação.');
+      }
+      final linhas = await txn.update('lancamento', {'status': 'PENDENTE'},
+        where: "id = ? AND status = 'EFETIVADO' AND origem IN ('MANUAL', 'RECORRENCIA')",
+        whereArgs: [lancamentoId]);
+      if (linhas != 1) {
+        throw StateError('Não foi possível retornar o lançamento para pendente.');
+      }
+    });
+  }
+
   // Registra o pagamento integral de uma fatura.
   // Todas as verificacoes financeiras ocorrem
   // dentro da mesma transacao SQLite.
