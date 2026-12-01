@@ -425,6 +425,35 @@ class LancamentoRepository {
   }
 
 
+  // Pendências do ciclo financeiro; faturas pelo mês civil de vencimento.
+  Future<List<LancamentoModel>> listarVencimentosPorPeriodo({
+    required int ano,
+    required int mes,
+    int limite = 5,
+  }) async {
+    if (limite < 1 || limite > 50) {
+      throw ArgumentError('Limite inválido.');
+    }
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    final inicioFaturas = '${CompetenciaService.chave(ano: ano, mes: mes)}-01';
+    final proximo = DateTime.utc(ano, mes + 1);
+    final fimFaturas = '${proximo.year.toString().padLeft(4, '0')}-'
+        '${proximo.month.toString().padLeft(2, '0')}-01';
+    final db = await _obterBanco();
+    final registros = await db.query(
+      'lancamento',
+      where: "status = 'PENDENTE' AND "
+          "((origem <> 'FATURA' AND data_prevista >= ? AND data_prevista < ?) OR "
+          "(origem = 'FATURA' AND data_prevista >= ? AND data_prevista < ?))",
+      whereArgs: [
+        periodo.inicio, periodo.fimExclusivo, inicioFaturas, fimFaturas,
+      ],
+      orderBy: 'data_prevista ASC, id ASC',
+      limit: limite,
+    );
+    return registros.map(LancamentoModel.fromMap).toList();
+  }
+
   // Registro simplificado: lançamento e movimentação na mesma transação.
   Future<LancamentoModel> inserirEfetivado(LancamentoModel lancamento) async {
     final db = await _obterBanco();
