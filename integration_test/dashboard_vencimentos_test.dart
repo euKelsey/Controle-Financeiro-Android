@@ -186,8 +186,18 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        final secao = find.ancestor(of: find.text('Vencimentos do mês'), matching: find.byType(Card)).first;
-        Finder naSecao(String texto) => find.descendant(of: secao, matching: find.text(texto));
+        // O titulo fica fora do Card. Identifica o Card pelo vencimento,
+        // cuja data nao aparece com esse prefixo na lista de lancamentos.
+        final ancora = find.text('Vence em ${formatarDataVisual(referencia)}');
+        await tester.scrollUntilVisible(ancora, 160,
+            scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+        expect(ancora, findsOneWidget);
+        Finder naSecao(String texto) {
+          final cards = find.ancestor(of: ancora, matching: find.byType(Card));
+          expect(cards, findsWidgets);
+          return find.descendant(of: cards.first, matching: find.text(texto));
+        }
 
         // TESTE 1: Conferir a despesa pendente.
         expect(
