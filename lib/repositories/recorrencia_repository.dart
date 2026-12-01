@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import '../database/database_helper.dart';
+import '../services/competencia_service.dart';
 
 class RecorrenciaRepository {
   final Database? banco;
@@ -41,9 +42,14 @@ class RecorrenciaRepository {
         'status': 'ATIVA', 'observacao': observacao,
       });
       final regra = (await txn.query('recorrencia', where: 'id = ?', whereArgs: [id])).single;
-      final hoje = DateTime.now();
-      final horizonte = DateTime(hoje.year > inicio.year ? hoje.year : inicio.year, 12, 31);
-      await _gerar(txn, regra, horizonte);
+      final atual = CompetenciaService.atual();
+      // Preserva a identidade mensal civil e as datas de vencimento.
+      final anoInicio = inicio.year > 9998 ? 9998 : inicio.year;
+      final ano = atual.ano > anoInicio ? atual.ano : anoInicio;
+      final horizonte = CompetenciaService.horizonteAnual(ano);
+      // Gera pelo menos a primeira ocorrência.
+      final limite = inicio.isAfter(horizonte) ? inicio : horizonte;
+      await _gerar(txn, regra, limite);
       return id;
     });
   }
@@ -105,7 +111,7 @@ class RecorrenciaRepository {
       final atual = rows.single;
       final antiga = atual['data_prevista'] as String;
       final nova = iso(data);
-      // A competência é a identidade da ocorrência mensal.
+      // O mês civil identifica a ocorrência e impede duplicação.
       if (antiga.substring(0, 7) != nova.substring(0, 7)) {
         throw ArgumentError('Mantenha a data no mesmo mês da ocorrência.');
       }
