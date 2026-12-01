@@ -69,8 +69,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Identifica a competência financeira atual.
     final hoje = CompetenciaService.atual();
 
-    _anoSelecionado = widget.anoInicial ?? hoje.year;
-    _mesSelecionado = widget.mesInicial ?? hoje.month;
+    _anoSelecionado = widget.anoInicial ?? hoje.ano;
+    _mesSelecionado = widget.mesInicial ?? hoje.mes;
 
     // Configura o Service principal ou o de testes.
     _service = widget.service ??
@@ -140,8 +140,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final hoje = CompetenciaService.atual();
 
     setState(() {
-      _anoSelecionado = hoje.year;
-      _mesSelecionado = hoje.month;
+      _anoSelecionado = hoje.ano;
+      _mesSelecionado = hoje.mes;
 
       // Atualiza o resumo e as faturas do mes atual.
       _resumo = _consultarPeriodoSelecionado();
@@ -221,7 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         '${data.month.toString().padLeft(2, '0')}/${data.year}';
 
     final ehMesAtual =
-        _anoSelecionado == hoje.year && _mesSelecionado == hoje.month;
+        _anoSelecionado == hoje.ano && _mesSelecionado == hoje.mes;
 
     return RefreshIndicator(
       onRefresh: _atualizarPorGesto,
