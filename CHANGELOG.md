@@ -1,6 +1,6 @@
 # Histórico de alterações
 
-## 1.0.2 — Em preparação (build 3)
+## 1.0.2 — 01/12/2026 (build 3)
 
 ### Melhorias
 - MEL-004: telas de detalhamento de receitas e despesas da competência.
@@ -12,10 +12,12 @@
 
 ### Compatibilidade e qualidade
 - Schema SQLite e identificação Android preservados.
-- 252 testes aprovados na preparação (121 unitários/widgets e 131 de integração).
+- 252 testes aprovados na regressão final (121 unitários/widgets e 131 de integração).
 - Validação prática da MEL-008 transferida para o dispositivo físico.
 - Backup JSON sem criptografia: armazenar em local privado.
-- A versão será publicada após regressão final e verificação do APK assinado.
+- APK assinado, com certificado compatível com a V1.0.1, publicado na [release v1.0.2](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.2).
+- SHA-256 do APK local validado: `74e1830d3fee357d66c4f74b11d3a39edbfd19475ec4003fc508d66f670af1c4`.
+- Conferência do arquivo publicado e validação da preservação dos dados no dispositivo físico pendentes.
 
 ## 1.0.1 — Publicada (build 2)
 
