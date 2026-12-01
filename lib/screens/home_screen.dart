@@ -101,7 +101,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     widget.dashboardBuilder?.call(_revisaoDados) ??
         DashboardScreen(revisaoDados: _revisaoDados, iniciarAnual: true),
     widget.lancamentosBuilder?.call(_revisaoDados) ??
-        LancamentosScreen(revisaoDados: _revisaoDados),
+        LancamentosScreen(
+          revisaoDados: _revisaoDados,
+          onDadosAlterados: _atualizarAposRestauracao,
+        ),
     widget.cartoesBuilder?.call(_revisaoDados) ??
         CartoesScreen(revisaoDados: _revisaoDados),
     MaisScreen(
