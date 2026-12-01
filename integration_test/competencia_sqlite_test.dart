@@ -6,6 +6,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:controle_financeiro_android/repositories/lancamento_repository.dart';
+import 'package:controle_financeiro_android/repositories/movimentacao_repository.dart';
+import 'package:controle_financeiro_android/models/movimentacao_model.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -140,6 +142,79 @@ void main() {
       await repo.listarVencimentosPorPeriodo(ano: 2026, mes: mes);
     }
     expect(await db.query('lancamento', orderBy: 'id ASC'), antes);
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
+
+  testWidgets('pagamento antecipado nao desloca competencia da despesa', (_) async {
+    final id = await lancar('2026-12-10', 15000);
+    final anterior = await repo.buscarPorId(id);
+    final movimentos = MovimentacaoRepository(banco: db);
+    final pagamento = await movimentos.inserirEEfetivar(MovimentacaoModel(
+      lancamentoId: id, valor: 15000, dataMovimentacao: '2026-12-09',
+      forma: 'PIX'));
+    final depois = (await repo.buscarPorId(id))!;
+    expect(depois.id, anterior!.id);
+    expect(depois.dataPrevista, anterior.dataPrevista);
+    expect(depois.valorPrevisto, anterior.valorPrevisto);
+    expect(depois.status, 'EFETIVADO');
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 11)).despesas, 0);
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 12)).despesas, 15000);
+    expect((await movimentos.buscarPorLancamentoId(id))!.id, pagamento.id);
+    expect(pagamento.dataMovimentacao, '2026-12-09');
+    expect(await repo.listarVencimentosPorPeriodo(ano: 2026, mes: 12), isEmpty);
+  });
+
+  testWidgets('pagamento atrasado preserva competencia na virada do ano', (_) async {
+    final id = await lancar('2027-01-09', 20000);
+    final movimentos = MovimentacaoRepository(banco: db);
+    await movimentos.inserirEEfetivar(MovimentacaoModel(
+      lancamentoId: id, valor: 20000, dataMovimentacao: '2027-02-15',
+      forma: 'BOLETO'));
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 12)).despesas, 20000);
+    expect((await repo.obterResumoMensal(ano: 2027, mes: 1)).despesas, 0);
+    expect((await repo.obterResumoMensal(ano: 2027, mes: 2)).despesas, 0);
+    expect((await repo.buscarPorId(id))!.dataPrevista, '2027-01-09');
+    expect((await movimentos.buscarPorLancamentoId(id))!.dataMovimentacao,
+        '2027-02-15');
+  });
+
+  testWidgets('receita antecipada conserva periodo previsto', (_) async {
+    final id = await lancar('2027-01-10', 50000, tipo: 'RECEITA');
+    final movimentos = MovimentacaoRepository(banco: db);
+    await movimentos.inserirEEfetivar(MovimentacaoModel(
+      lancamentoId: id, valor: 50000, dataMovimentacao: '2026-12-31',
+      forma: 'TRANSFERENCIA'));
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 12)).receitas, 0);
+    expect((await repo.obterResumoMensal(ano: 2027, mes: 1)).receitas, 50000);
+    expect((await repo.listarDetalhesReceitas(ano: 2027, mes: 1)).single.data,
+        '2027-01-10');
+  });
+
+  testWidgets('consultas preservam historico de pagamentos e relacionamentos', (_) async {
+    final id = await lancar('2026-12-05', 8000);
+    final movimentos = MovimentacaoRepository(banco: db);
+    await movimentos.inserirEEfetivar(MovimentacaoModel(
+      lancamentoId: id, valor: 8000, dataMovimentacao: '2026-12-12',
+      forma: 'PIX', observacao: 'Pagamento historico'));
+    final cancelado = await lancar('2026-12-06', 9000);
+    await movimentos.inserirEEfetivar(MovimentacaoModel(
+      lancamentoId: cancelado, valor: 9000, dataMovimentacao: '2026-12-06',
+      forma: 'PIX'));
+    await repo.cancelarRegistrado(cancelado);
+    final antesLancamentos = await db.query('lancamento', orderBy: 'id ASC');
+    final antesMovimentos = await db.query('movimentacao', orderBy: 'id ASC');
+    final antesCategorias = await db.query('categoria', orderBy: 'id ASC');
+    for (final mes in [11, 12]) {
+      await repo.obterResumoMensal(ano: 2026, mes: mes);
+      await repo.listarPorPeriodo(ano: 2026, mes: mes);
+      await repo.listarDetalhesDespesas(ano: 2026, mes: mes);
+      await repo.listarVencimentosPorPeriodo(ano: 2026, mes: mes);
+    }
+    expect(await db.query('lancamento', orderBy: 'id ASC'), antesLancamentos);
+    expect(await db.query('movimentacao', orderBy: 'id ASC'), antesMovimentos);
+    expect(await db.query('categoria', orderBy: 'id ASC'), antesCategorias);
+    expect((await movimentos.listar()).single.lancamentoId, id);
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 11)).despesas, 8000);
     expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
   });
 
