@@ -106,7 +106,7 @@ void main() {
       await criarLancamento(
         tipo: 'RECEITA',
         valor: 500000,
-        data: '2026-11-01',
+        data: '2026-11-10',
       );
 
       await criarLancamento(
@@ -150,7 +150,7 @@ void main() {
       await criarLancamento(
         tipo: 'DESPESA',
         valor: 80000,
-        data: '2026-12-01',
+        data: '2026-12-10',
       );
 
       // TESTE 3: Novembro nao pode mudar.
