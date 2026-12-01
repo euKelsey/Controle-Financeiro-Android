@@ -8,6 +8,9 @@ import 'package:sqflite/sqflite.dart';
 import 'package:controle_financeiro_android/repositories/lancamento_repository.dart';
 import 'package:controle_financeiro_android/repositories/movimentacao_repository.dart';
 import 'package:controle_financeiro_android/models/movimentacao_model.dart';
+import 'package:controle_financeiro_android/repositories/recorrencia_repository.dart';
+import 'package:controle_financeiro_android/services/dashboard_service.dart';
+import 'package:controle_financeiro_android/services/lancamento_service.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -215,6 +218,114 @@ void main() {
     expect(await db.query('categoria', orderBy: 'id ASC'), antesCategorias);
     expect((await movimentos.listar()).single.lancamentoId, id);
     expect((await repo.obterResumoMensal(ano: 2026, mes: 11)).despesas, 8000);
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
+
+  testWidgets('cadastro recorrente no dia cinco inclui janeiro no ano financeiro', (_) async {
+    final rec = RecorrenciaRepository(banco: db);
+    final ano = DateTime.now().year + 1;
+    final id = await rec.cadastrar(tipo: 'DESPESA', descricao: 'Internet',
+        valor: 10000, categoriaId: 1, inicio: DateTime(ano, 12, 5),
+        quantidadeMeses: 3);
+    final registros = await db.query('lancamento', where: 'recorrencia_id = ?',
+        whereArgs: [id], orderBy: 'data_prevista');
+    expect(registros.map((r) => r['data_prevista']),
+        ['$ano-12-05', '${ano + 1}-01-05']);
+    expect((await repo.obterResumoMensal(ano: ano, mes: 11)).despesas, 10000);
+    expect((await repo.obterResumoMensal(ano: ano, mes: 12)).despesas, 10000);
+  });
+
+  testWidgets('cadastro no dia dez nao gera janeiro fora do horizonte', (_) async {
+    final rec = RecorrenciaRepository(banco: db);
+    final ano = DateTime.now().year + 1;
+    final id = await rec.cadastrar(tipo: 'RECEITA', descricao: 'Salario',
+        valor: 50000, categoriaId: 2, inicio: DateTime(ano, 12, 10),
+        quantidadeMeses: 3);
+    final registros = await db.query('lancamento', where: 'recorrencia_id = ?',
+        whereArgs: [id]);
+    expect(registros.single['data_prevista'], '$ano-12-10');
+    expect((await repo.obterResumoMensal(ano: ano, mes: 12)).receitas, 50000);
+  });
+
+  testWidgets('dashboard gera ocorrencia legada de janeiro sem duplicar dezembro', (_) async {
+    await db.insert('recorrencia', {
+      'id': 101, 'tipo_lancamento': 'DESPESA', 'descricao': 'Conta legada',
+      'valor': 10000, 'categoria_id': 1, 'periodicidade': 'MENSAL',
+      'data_inicio': '2026-12-09', 'dia_referencia': 9,
+    });
+    await db.insert('lancamento', {
+      'id': 201, 'tipo': 'DESPESA', 'descricao': 'Conta legada',
+      'valor_previsto': 10000, 'categoria_id': 1,
+      'data_prevista': '2026-12-09', 'recorrencia_id': 101,
+      'origem': 'RECORRENCIA', 'status': 'PENDENTE',
+    });
+    final rec = RecorrenciaRepository(banco: db);
+    final dashboard = DashboardService(repo, recorrencias: rec);
+    expect((await dashboard.obterResumoAnual(ano: 2026)).last.despesas, 10000);
+    expect((await dashboard.listarDetalhesDespesas(ano: 2026, mes: 12)).single.data,
+        '2027-01-09');
+    expect((await dashboard.listarLancamentosMes(ano: 2026, mes: 12)).single.dataPrevista,
+        '2027-01-09');
+    expect((await dashboard.listarVencimentosMes(ano: 2026, mes: 12)).single.dataPrevista,
+        '2027-01-09');
+    expect(await rec.gerarAte(DateTime(2027, 1, 9)), 0);
+    final registros = await db.query('lancamento', orderBy: 'data_prevista');
+    expect(registros, hasLength(2));
+    expect(registros.first['id'], 201);
+  });
+
+  testWidgets('geracao preserva ocorrencias pagas e canceladas', (_) async {
+    final rec = RecorrenciaRepository(banco: db);
+    final id = await rec.cadastrar(tipo: 'DESPESA', descricao: 'Conta mensal',
+        valor: 10000, categoriaId: 1, inicio: DateTime(2026, 11, 5),
+        quantidadeMeses: 3);
+    await rec.gerarAte(DateTime(2027, 1, 9));
+    final registros = await db.query('lancamento', where: 'recorrencia_id = ?',
+        whereArgs: [id], orderBy: 'data_prevista');
+    expect(registros, hasLength(3));
+    final movimentos = MovimentacaoRepository(banco: db);
+    await movimentos.inserirEEfetivar(MovimentacaoModel(
+        lancamentoId: registros.first['id'] as int, valor: 10000,
+        dataMovimentacao: '2026-11-04', forma: 'PIX'));
+    await repo.cancelar(registros[1]['id'] as int);
+    final antes = await db.query('lancamento', orderBy: 'id ASC');
+    expect(await rec.gerarAte(DateTime(2027, 12, 31)), 0);
+    expect(await db.query('lancamento', orderBy: 'id ASC'), antes);
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 10)).despesas, 10000);
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 11)).despesas, 0);
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 12)).despesas, 10000);
+    expect(await db.query('movimentacao'), hasLength(1));
+  });
+
+  testWidgets('edicao no mesmo mes civil cruza corte sem recriar ocorrencia', (_) async {
+    final rec = RecorrenciaRepository(banco: db);
+    final id = await rec.cadastrar(tipo: 'DESPESA', descricao: 'Conta editada',
+        valor: 10000, categoriaId: 1, inicio: DateTime(2026, 12, 9),
+        quantidadeMeses: 1);
+    final registro = (await db.query('lancamento', where: 'recorrencia_id = ?',
+        whereArgs: [id])).single;
+    await rec.editarOcorrencia(id: registro['id'] as int, tipo: 'DESPESA',
+        descricao: 'Conta editada', valor: 10000, categoriaId: 1,
+        data: DateTime(2026, 12, 10), futuros: false);
+    expect(await rec.gerarAte(DateTime(2027, 12, 31)), 0);
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 11)).despesas, 0);
+    expect((await repo.obterResumoMensal(ano: 2026, mes: 12)).despesas, 10000);
+    expect((await db.query('lancamento')).single['id'], registro['id']);
+  });
+
+  testWidgets('service de lancamentos completa horizonte anual de recorrencia', (_) async {
+    await db.insert('recorrencia', {
+      'tipo_lancamento': 'RECEITA', 'descricao': 'Receita recorrente',
+      'valor': 50000, 'categoria_id': 2, 'periodicidade': 'MENSAL',
+      'data_inicio': '2026-12-05', 'dia_referencia': 5,
+    });
+    final rec = RecorrenciaRepository(banco: db);
+    final service = LancamentoService(repo, recorrencias: rec);
+    final registros = await service.listarPorPeriodo(ano: 2026, mes: 12);
+    expect(registros.single.dataPrevista, '2027-01-05');
+    expect(registros.single.origem, 'RECORRENCIA');
+    expect(registros.single.status, 'PENDENTE');
+    expect(await db.query('movimentacao'), isEmpty);
     expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
   });
 
