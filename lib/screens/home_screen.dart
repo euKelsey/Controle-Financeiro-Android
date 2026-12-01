@@ -87,6 +87,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _processarFaturas();
   }
 
+  void _atualizarAposRestauracao() {
+    if (!mounted) return;
+    setState(() => _revisaoDados++);
+  }
+
   List<Widget> get _paginas => [
     widget.dashboardBuilder?.call(_revisaoDados) ??
         DashboardScreen(revisaoDados: _revisaoDados, iniciarAnual: true),
@@ -94,7 +99,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         LancamentosScreen(revisaoDados: _revisaoDados),
     widget.cartoesBuilder?.call(_revisaoDados) ??
         CartoesScreen(revisaoDados: _revisaoDados),
-    const MaisScreen(),
+    MaisScreen(onDadosRestaurados: _atualizarAposRestauracao),
   ];
 
   IconData _iconeTema() {
