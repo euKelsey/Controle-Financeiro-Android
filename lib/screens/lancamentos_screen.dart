@@ -13,8 +13,9 @@ class LancamentosScreen extends StatefulWidget {
   final int revisaoDados;
   final LancamentoService? service;
   final MovimentacaoService? movimentacaoService;
+  final VoidCallback? onDadosAlterados;
 
-  const LancamentosScreen({super.key, this.service, this.movimentacaoService, this.revisaoDados = 0});
+  const LancamentosScreen({super.key, this.service, this.movimentacaoService, this.onDadosAlterados, this.revisaoDados = 0});
 
   @override
   State<LancamentosScreen> createState() => _LancamentosScreenState();
@@ -218,7 +219,10 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
       } else {
         await _movimentacaoService.efetivarRapidamente(id);
       }
-      if (mounted) _atualizar();
+      if (mounted) {
+        _atualizar();
+        widget.onDadosAlterados?.call();
+      }
     } catch (erro) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
