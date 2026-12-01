@@ -1,0 +1,161 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+import 'package:controle_financeiro_android/repositories/lancamento_repository.dart';
+import 'package:controle_financeiro_android/repositories/movimentacao_repository.dart';
+import 'package:controle_financeiro_android/services/movimentacao_service.dart';
+import 'package:controle_financeiro_android/models/movimentacao_model.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  late Directory pasta;
+  late Database db;
+  late LancamentoRepository lancamentos;
+  late MovimentacaoRepository movimentos;
+  late MovimentacaoService service;
+
+  Future<int> lancar({
+    String tipo = 'DESPESA',
+    String status = 'PENDENTE',
+    String data = '2026-12-09',
+    int valor = 15000,
+    int? recorrenciaId,
+    int? faturaId,
+  }) => db.insert('lancamento', {
+    'tipo': tipo, 'descricao': 'Conta teste', 'valor_previsto': valor,
+    'data_prevista': data, 'categoria_id': tipo == 'RECEITA' ? 2 : 1,
+    'origem': faturaId != null ? 'FATURA' :
+        recorrenciaId != null ? 'RECORRENCIA' : 'MANUAL',
+    'status': status, 'recorrencia_id': recorrenciaId, 'fatura_id': faturaId,
+    'observacao': 'Preservar observação',
+  });
+
+  setUp(() async {
+    pasta = await Directory(await getDatabasesPath()).createTemp('marcacao_67_8_');
+    final schema = await rootBundle.loadString('assets/sql/schema.sql');
+    db = await openDatabase(p.join(pasta.path, 'isolado.db'), version: 1,
+      onConfigure: (b) async { await b.execute('PRAGMA foreign_keys = ON'); },
+      onCreate: (b, v) async {
+        for (final comando in schema.split(';')) {
+          if (comando.trim().isNotEmpty) {
+            await b.execute(comando.trim());
+          }
+        }
+      });
+    lancamentos = LancamentoRepository(banco: db);
+    movimentos = MovimentacaoRepository(banco: db);
+    service = MovimentacaoService(movimentos, lancamentoRepository: lancamentos);
+    await db.insert('categoria', {'id': 1, 'nome': 'Contas', 'tipo': 'DESPESA'});
+    await db.insert('categoria', {'id': 2, 'nome': 'Salário', 'tipo': 'RECEITA'});
+  });
+
+  tearDown(() async {
+    await db.close();
+    await pasta.delete(recursive: true);
+  });
+
+  testWidgets('efetiva despesa integral preservando lançamento e competência', (_) async {
+    final id = await lancar();
+    final antes = (await lancamentos.buscarPorId(id))!.toMap();
+    final diaAntes = DateTime.now().toIso8601String().substring(0, 10);
+    final mov = await service.efetivarRapidamente(id);
+    final diaDepois = DateTime.now().toIso8601String().substring(0, 10);
+    expect(mov.valor, 15000);
+    expect(mov.lancamentoId, id);
+    expect(mov.forma, 'OUTRO');
+    expect(mov.dataMovimentacao, isIn([diaAntes, diaDepois]));
+    expect((await lancamentos.buscarPorId(id))!.toMap(),
+        {...antes, 'status': 'EFETIVADO'});
+    expect((await movimentos.buscarPorLancamentoId(id))!.toMap(), mov.toMap());
+    expect((await lancamentos.obterResumoMensal(ano: 2026, mes: 11)).despesas, 15000);
+    expect((await lancamentos.obterResumoMensal(ano: 2026, mes: 12)).despesas, 0);
+  });
+
+  testWidgets('efetiva receita integral', (_) async {
+    final id = await lancar(tipo: 'RECEITA', valor: 500000);
+    final mov = await service.efetivarRapidamente(id);
+    expect(mov.valor, 500000);
+    expect((await lancamentos.buscarPorId(id))!.status, 'EFETIVADO');
+    expect(await movimentos.listar(), hasLength(1));
+  });
+
+  testWidgets('efetiva somente a ocorrência recorrente selecionada', (_) async {
+    final regra = await db.insert('recorrencia', {
+      'tipo_lancamento': 'DESPESA', 'descricao': 'Internet', 'valor': 15000,
+      'categoria_id': 1, 'periodicidade': 'MENSAL', 'data_inicio': '2026-12-09',
+      'dia_referencia': 9,
+    });
+    final id = await lancar(recorrenciaId: regra);
+    final futura = await lancar(recorrenciaId: regra, data: '2027-01-09');
+    final antes = await db.query('recorrencia');
+    await service.efetivarRapidamente(id);
+    expect((await lancamentos.buscarPorId(id))!.status, 'EFETIVADO');
+    expect((await lancamentos.buscarPorId(futura))!.status, 'PENDENTE');
+    expect(await movimentos.buscarPorLancamentoId(futura), isNull);
+    expect(await db.query('recorrencia'), antes);
+  });
+
+  testWidgets('bloqueia lançamento inexistente e identificador inválido', (_) async {
+    expect(() => service.efetivarRapidamente(0), throwsArgumentError);
+    await expectLater(service.efetivarRapidamente(999), throwsArgumentError);
+    expect(await db.query('movimentacao'), isEmpty);
+  });
+
+  testWidgets('bloqueia lançamento cancelado', (_) async {
+    final id = await lancar(status: 'CANCELADO');
+    await expectLater(service.efetivarRapidamente(id), throwsArgumentError);
+    expect((await lancamentos.buscarPorId(id))!.status, 'CANCELADO');
+    expect(await db.query('movimentacao'), isEmpty);
+  });
+
+  testWidgets('bloqueia efetivação repetida sem modificar movimentação', (_) async {
+    final id = await lancar();
+    await service.efetivarRapidamente(id);
+    final antes = await db.query('movimentacao');
+    await expectLater(service.efetivarRapidamente(id), throwsArgumentError);
+    expect(await db.query('movimentacao'), antes);
+    expect(antes, hasLength(1));
+  });
+
+  testWidgets('bloqueia pendente que já possui movimentação inconsistente', (_) async {
+    final id = await lancar();
+    await movimentos.inserir(MovimentacaoModel(
+      lancamentoId: id, valor: 15000, dataMovimentacao: '2026-12-01', forma: 'PIX'));
+    final antes = await db.query('movimentacao');
+    await expectLater(service.efetivarRapidamente(id), throwsStateError);
+    expect(await db.query('movimentacao'), antes);
+    expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
+  });
+
+  testWidgets('bloqueia fatura pendente sem modificar registros', (_) async {
+    final cartao = await db.insert('cartao', {
+      'nome': 'Teste', 'instituicao': 'Teste', 'limite_total': 100000,
+      'dia_fechamento': 20, 'dia_vencimento': 5,
+    });
+    final fatura = await db.insert('fatura', {
+      'cartao_id': cartao, 'mes_referencia': '2026-12',
+      'data_fechamento': '2026-11-20', 'data_vencimento': '2026-12-05',
+      'status': 'FECHADA',
+    });
+    final id = await lancar(faturaId: fatura, data: '2026-12-05');
+    final antes = await db.query('fatura');
+    await expectLater(service.efetivarRapidamente(id), throwsArgumentError);
+    expect(await db.query('fatura'), antes);
+    expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
+    expect(await db.query('movimentacao'), isEmpty);
+  });
+
+  testWidgets('repository rejeita data impossível e formato incorreto', (_) async {
+    final id = await lancar();
+    for (final data in ['2026-02-30', '01/12/2026', '2026-12-01T10:00:00']) {
+      await expectLater(movimentos.efetivarRapidamente(
+        lancamentoId: id, dataMovimentacao: data), throwsArgumentError);
+    }
+    expect(await db.query('movimentacao'), isEmpty);
+    expect((await lancamentos.buscarPorId(id))!.status, 'PENDENTE');
+  });
+}
