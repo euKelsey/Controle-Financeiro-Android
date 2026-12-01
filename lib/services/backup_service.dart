@@ -77,4 +77,203 @@ class BackupService {
     // Serializacao fora da transacao para reduzir o tempo de bloqueio.
     return jsonEncode(documento);
   }
+
+  // Contrato do formato 1, independente do banco em uso.
+  static const _colunas = <String, Map<String, String>>{
+    'categoria': {
+      'id': 'int',
+      'nome': 'text',
+      'tipo': 'text',
+      'descricao': 'text?',
+      'status': 'text',
+    },
+    'cartao': {
+      'id': 'int',
+      'nome': 'text',
+      'instituicao': 'text',
+      'limite_total': 'int',
+      'dia_fechamento': 'int',
+      'dia_vencimento': 'int',
+      'status': 'text',
+      'observacao': 'text?',
+    },
+    'recorrencia': {
+      'id': 'int',
+      'tipo_lancamento': 'text',
+      'descricao': 'text',
+      'valor': 'int',
+      'categoria_id': 'int',
+      'periodicidade': 'text',
+      'data_inicio': 'text',
+      'data_fim': 'text?',
+      'dia_referencia': 'int?',
+      'destino_geracao': 'text',
+      'cartao_id': 'int?',
+      'status': 'text',
+      'observacao': 'text?',
+    },
+    'fatura': {
+      'id': 'int',
+      'cartao_id': 'int',
+      'mes_referencia': 'text',
+      'data_fechamento': 'text',
+      'data_vencimento': 'text',
+      'status': 'text',
+    },
+    'lancamento': {
+      'id': 'int',
+      'tipo': 'text',
+      'descricao': 'text',
+      'valor_previsto': 'int',
+      'data_prevista': 'text',
+      'categoria_id': 'int?',
+      'recorrencia_id': 'int?',
+      'fatura_id': 'int?',
+      'status': 'text',
+      'observacao': 'text?',
+      'origem': 'text',
+    },
+    'movimentacao': {
+      'id': 'int',
+      'lancamento_id': 'int',
+      'valor': 'int',
+      'data_movimentacao': 'text',
+      'forma': 'text',
+      'observacao': 'text?',
+    },
+    'compra_cartao': {
+      'id': 'int',
+      'cartao_id': 'int',
+      'categoria_id': 'int',
+      'recorrencia_id': 'int?',
+      'descricao': 'text',
+      'data_compra': 'text',
+      'valor_total': 'int',
+      'quantidade_parcelas': 'int',
+      'primeira_parcela_controlada': 'int',
+      'data_primeira_parcela_controlada': 'text?',
+      'status': 'text',
+      'observacao': 'text?',
+    },
+    'parcela_cartao': {
+      'id': 'int',
+      'compra_cartao_id': 'int',
+      'fatura_id': 'int?',
+      'numero_parcela': 'int',
+      'valor': 'int',
+      'data_prevista': 'text',
+    },
+    'meta_reserva': {
+      'id': 'int',
+      'tipo': 'text',
+      'valor': 'int?',
+      'percentual': 'int?',
+      'data_inicio': 'text',
+      'data_fim': 'text?',
+      'status': 'text',
+      'observacao': 'text?',
+    },
+    'reserva_movimentacao': {
+      'id': 'int',
+      'valor': 'int',
+      'data_movimentacao': 'text',
+      'observacao': 'text?',
+    },
+    'configuracao': {
+      'id': 'int',
+      'chave': 'text',
+      'valor': 'text',
+    },
+  };
+
+  static const _referencias = <String, Map<String, String>>{
+    'recorrencia': {'categoria_id': 'categoria', 'cartao_id': 'cartao'},
+    'fatura': {'cartao_id': 'cartao'},
+    'lancamento': {'categoria_id': 'categoria', 'recorrencia_id': 'recorrencia', 'fatura_id': 'fatura'},
+    'movimentacao': {'lancamento_id': 'lancamento'},
+    'compra_cartao': {'cartao_id': 'cartao', 'categoria_id': 'categoria', 'recorrencia_id': 'recorrencia'},
+    'parcela_cartao': {'compra_cartao_id': 'compra_cartao', 'fatura_id': 'fatura'},
+  };
+
+  static const int tamanhoMaximoBytes = 50 * 1024 * 1024;
+
+  // Valida a estrutura sem acessar nem modificar o banco atual.
+  Map<String, List<Map<String, Object?>>> validarBackup(String conteudo) {
+    if (conteudo.length > tamanhoMaximoBytes ||
+        utf8.encode(conteudo).length > tamanhoMaximoBytes) {
+      throw const FormatException('Arquivo de backup muito grande.');
+    }
+    final Object? documento = jsonDecode(conteudo);
+    if (documento is! Map<String, dynamic> ||
+        documento['formato'] != formato ||
+        documento['versao_formato'] is! int ||
+        documento['versao_formato'] != versaoFormato ||
+        documento['versao_banco'] is! int ||
+        documento['versao_banco'] != DatabaseHelper.versaoBanco) {
+      throw const FormatException('Formato ou versão de backup incompatível.');
+    }
+    final criado = documento['criado_em'];
+    if (criado is! String || DateTime.tryParse(criado) == null) {
+      throw const FormatException('Data de criação inválida.');
+    }
+    final dados = documento['tabelas'];
+    if (dados is! Map<String, dynamic> ||
+        dados.length != tabelas.length ||
+        !dados.keys.toSet().containsAll(tabelas)) {
+      throw const FormatException('Conjunto de tabelas inválido.');
+    }
+
+    final resultado = <String, List<Map<String, Object?>>>{};
+    final identificadores = <String, Set<int>>{};
+    for (final tabela in tabelas) {
+      final linhas = dados[tabela];
+      final colunas = _colunas[tabela]!;
+      if (linhas is! List) {
+        throw FormatException('Tabela inválida: $tabela.');
+      }
+      final ids = <int>{};
+      final registros = <Map<String, Object?>>[];
+      for (final linha in linhas) {
+        if (linha is! Map<String, dynamic> ||
+            linha.length != colunas.length ||
+            !linha.keys.toSet().containsAll(colunas.keys)) {
+          throw FormatException('Campos inválidos em $tabela.');
+        }
+        for (final campo in colunas.entries) {
+          final Object? valor = linha[campo.key];
+          final tipo = campo.value;
+          final valido = valor == null
+              ? tipo.endsWith('?')
+              : tipo.startsWith('int')
+                  ? valor is int
+                  : valor is String;
+          if (!valido) {
+            throw FormatException('Tipo inválido em $tabela.${campo.key}.');
+          }
+        }
+        final id = linha['id'] as int;
+        if (!ids.add(id)) {
+          throw FormatException('Identificador duplicado em $tabela.');
+        }
+        registros.add(Map<String, Object?>.unmodifiable(linha));
+      }
+      identificadores[tabela] = ids;
+      resultado[tabela] = List.unmodifiable(registros);
+    }
+
+    for (final tabela in _referencias.entries) {
+      for (final linha in resultado[tabela.key]!) {
+        for (final referencia in tabela.value.entries) {
+          final valor = linha[referencia.key];
+          if (valor != null &&
+              !identificadores[referencia.value]!.contains(valor)) {
+            throw FormatException(
+              'Relacionamento inválido em ${tabela.key}.${referencia.key}.',
+            );
+          }
+        }
+      }
+    }
+    return Map.unmodifiable(resultado);
+  }
 }
