@@ -185,6 +185,18 @@ class LancamentoService {
     );
   }
 
+  // Consulta os totais financeiros de toda a competência selecionada.
+  Future<({int receitasRecebidas, int receitasPendentes,
+      int despesasPagas, int despesasPendentes})> obterTotaisSituacao({
+    required int ano,
+    required int mes,
+  }) async {
+    final horizonte = CompetenciaService.horizonteAnual(ano);
+    CompetenciaService.intervalo(ano: ano, mes: mes);
+    await recorrencias?.gerarAte(horizonte);
+    return _repository.obterTotaisSituacao(ano: ano, mes: mes);
+  }
+
   // Busca um lançamento e verifica se ele existe.
   Future<LancamentoModel> buscarLancamentoPorId(int id) async {
     final lancamento = await _repository.buscarPorId(id);
