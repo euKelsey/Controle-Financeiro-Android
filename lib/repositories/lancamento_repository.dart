@@ -425,6 +425,40 @@ class LancamentoRepository {
   }
 
 
+  // Totais da listagem inteira, sem paginação nem filtro de situação.
+  // Faturas seguem o mês civil do vencimento, como na listagem.
+  Future<({int receitasRecebidas, int receitasPendentes,
+      int despesasPagas, int despesasPendentes})> obterTotaisSituacao({
+    required int ano,
+    required int mes,
+  }) async {
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    final inicioFaturas = '${CompetenciaService.chave(ano: ano, mes: mes)}-01';
+    final proximo = DateTime.utc(ano, mes + 1);
+    final fimFaturas = '${proximo.year.toString().padLeft(4, '0')}-'
+        '${proximo.month.toString().padLeft(2, '0')}-01';
+    final db = await _obterBanco();
+    final resultado = await db.rawQuery("""
+      SELECT
+        COALESCE(SUM(CASE WHEN l.tipo = 'RECEITA' AND l.status = 'EFETIVADO' THEN m.valor ELSE 0 END), 0) AS receitas_recebidas,
+        COALESCE(SUM(CASE WHEN l.tipo = 'RECEITA' AND l.status = 'PENDENTE' THEN l.valor_previsto ELSE 0 END), 0) AS receitas_pendentes,
+        COALESCE(SUM(CASE WHEN l.tipo = 'DESPESA' AND l.status = 'EFETIVADO' THEN m.valor ELSE 0 END), 0) AS despesas_pagas,
+        COALESCE(SUM(CASE WHEN l.tipo = 'DESPESA' AND l.status = 'PENDENTE' THEN l.valor_previsto ELSE 0 END), 0) AS despesas_pendentes
+      FROM lancamento l
+      LEFT JOIN movimentacao m ON m.lancamento_id = l.id
+      WHERE l.status IN ('PENDENTE', 'EFETIVADO')
+        AND ((l.origem <> 'FATURA' AND l.data_prevista >= ? AND l.data_prevista < ?)
+          OR (l.origem = 'FATURA' AND l.data_prevista >= ? AND l.data_prevista < ?))
+    """, [periodo.inicio, periodo.fimExclusivo, inicioFaturas, fimFaturas]);
+    final linha = resultado.single;
+    return (
+      receitasRecebidas: linha['receitas_recebidas'] as int,
+      receitasPendentes: linha['receitas_pendentes'] as int,
+      despesasPagas: linha['despesas_pagas'] as int,
+      despesasPendentes: linha['despesas_pendentes'] as int,
+    );
+  }
+
   // Pendências do ciclo financeiro; faturas pelo mês civil de vencimento.
   Future<List<LancamentoModel>> listarVencimentosPorPeriodo({
     required int ano,
