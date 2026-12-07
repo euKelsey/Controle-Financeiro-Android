@@ -40,8 +40,11 @@ class _VisaoGeralScreenState extends State<VisaoGeralScreen> {
     return (resumo: resumo, totais: totais, vencimentos: vencimentos.where((l) => !['EFETIVADO', 'PAGA', 'CANCELADO', 'CANCELADA'].contains(l.status)).take(3).toList());
   }
   Future<void> _atualizar() async {
-    setState(() => _consulta = _carregar());
-    try { await _consulta; } catch (_) { /* Exibido pelo FutureBuilder. */ }
+    final consulta = _carregar();
+    setState(() {
+      _consulta = consulta;
+    });
+    try { await consulta; } catch (_) { /* Exibido pelo FutureBuilder. */ }
   }
   String _moeda(int valor) {
     final v = valor.abs();
