@@ -90,6 +90,7 @@ void main() {
     total(t, 'Despesas pendentes', r'R$ 150,00');
     await tocar(t, caixa(id));
     expect(t.widget<Checkbox>(caixa(id)).value, true);
+    expect(t.widget<Checkbox>(caixa(id)).shape, isA<CircleBorder>());
     total(t, 'Despesas pagas', r'R$ 150,00');
     total(t, 'Despesas pendentes', r'R$ 0,00');
     expect((await repo.buscarPorId(id))!.status, 'EFETIVADO');

@@ -118,7 +118,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
       case 'PENDENTE':
         return 'Pendente';
       case 'EFETIVADO':
-        return 'Efetivado';
+        return 'Pago';
       case 'CANCELADO':
         return 'Cancelado';
       default:
@@ -294,6 +294,9 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     final cor = receita
         ? AppTheme.corReceita(context)
         : AppTheme.corDespesa(context);
+    final corSituacao = lancamento.status == 'EFETIVADO'
+        ? AppTheme.corReceita(context)
+        : lancamento.status == 'PENDENTE' ? AppTheme.corAlerta(context) : cores.onSurfaceVariant;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -303,21 +306,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               receita ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
               color: cor,
             ),
-            if (lancamento.origem != 'FATURA' &&
-                lancamento.status != 'CANCELADO' && lancamento.id != null)
-              Tooltip(
-                message: lancamento.status == 'EFETIVADO'
-                    ? (receita ? 'Desfazer recebimento' : 'Desfazer pagamento')
-                    : (receita ? 'Marcar como recebido' : 'Marcar como pago'),
-                child: Checkbox(
-                  key: ValueKey('efetivacao-${lancamento.id}'),
-                  value: lancamento.status == 'EFETIVADO',
-                  onChanged: _processando.contains(lancamento.id)
-                      ? null : (_) => _alternarEfetivacao(lancamento),
-                ),
-              )
-            else
-              const SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,7 +319,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${_data(lancamento.dataPrevista)} · ${lancamento.origem == 'RECORRENCIA' && lancamento.status == 'PENDENTE' ? 'Previsto' : _situacao(lancamento.status)}',
+                    _data(lancamento.dataPrevista),
                     style: TextStyle(color: cores.onSurfaceVariant),
                   ),
                   if (lancamento.origem == 'RECORRENCIA')
@@ -357,6 +346,16 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                         : null,
                   ),
                 ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: corSituacao.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(_situacao(lancamento.status),
+                    style: TextStyle(color: corSituacao, fontSize: 11, fontWeight: FontWeight.w600)),
+                ),
                 if (lancamento.origem != 'FATURA' &&
                     (lancamento.status == 'PENDENTE' || (lancamento.origem == 'MANUAL' && lancamento.status == 'EFETIVADO')))
                   PopupMenuButton<String>(
@@ -380,6 +379,21 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                   ),
               ],
             ),
+            if (lancamento.origem != 'FATURA' &&
+                lancamento.status != 'CANCELADO' && lancamento.id != null)
+              Tooltip(
+                message: lancamento.status == 'EFETIVADO'
+                    ? (receita ? 'Desfazer recebimento' : 'Desfazer pagamento')
+                    : (receita ? 'Marcar como recebido' : 'Marcar como pago'),
+                child: Checkbox(
+                  key: ValueKey('efetivacao-${lancamento.id}'),
+                  value: lancamento.status == 'EFETIVADO',
+                  shape: const CircleBorder(),
+                  activeColor: AppTheme.corReceita(context),
+                  onChanged: _processando.contains(lancamento.id)
+                      ? null : (_) => _alternarEfetivacao(lancamento),
+                ),
+              )
           ],
         ),
       ),
@@ -484,7 +498,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                 for (final filtro in const [
                   (valor: 'TODOS', titulo: 'Todos'),
                   (valor: 'PENDENTE', titulo: 'Pendentes'),
-                  (valor: 'EFETIVADO', titulo: 'Efetivados'),
+                  (valor: 'EFETIVADO', titulo: 'Pagos'),
                   (valor: 'CANCELADO', titulo: 'Cancelados'),
                 ])
                   ChoiceChip(

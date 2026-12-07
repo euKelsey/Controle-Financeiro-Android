@@ -4,10 +4,11 @@
 
 - MEL-009: competência financeira configurável, dias 1 a 31.
 - MEL-010: visão geral inicial e planejamento anual em página dedicada.
+- MEL-011: novos lançamentos manuais iniciam pendentes; marcador circular e status Pago na interface.
 - Schema SQLite e identificação Android mantidos.
 - Testes e assinatura da nova versão ainda pendentes.
 - Atualização 1.0.1 → 1.0.2 validada pelo usuário no aparelho, sem perda dos dados.
-- Proteção dos backups adiada.
+- Backup e restauração da versão de homologação validados pelo usuário no Galaxy S25 FE; alterações de backup fora do escopo atual.
 
 ## 1.0.2 — 01/12/2026 (build 3)
 
