@@ -4,7 +4,7 @@
 
 - MEL-009: competência financeira configurável, dias 1 a 31.
 - MEL-010: visão geral inicial e planejamento anual em página dedicada.
-- MEL-011: novos lançamentos manuais iniciam pendentes; marcador circular e status Pago na interface.
+- MEL-011: novos lançamentos manuais iniciam pendentes; marcador circular, status Pago, confirmação de pagamento/recebimento e reversão, preservação da rolagem durante atualização.
 - Schema SQLite e identificação Android mantidos.
 - Testes e assinatura da nova versão ainda pendentes.
 - Atualização 1.0.1 → 1.0.2 validada pelo usuário no aparelho, sem perda dos dados.

@@ -33,6 +33,13 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
   late final LancamentoService _service;
   late final MovimentacaoService _movimentacaoService;
   final Set<int> _processando = {};
+  final ScrollController _rolagem = ScrollController();
+
+  @override
+  void dispose() {
+    _rolagem.dispose();
+    super.dispose();
+  }
   late Future<({int receitasRecebidas, int receitasPendentes,
       int despesasPagas, int despesasPendentes})> _totais;
   late Future<List<LancamentoModel>> _lancamentos;
@@ -200,21 +207,27 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     setState(() => _processando.add(id));
     try {
       final receita = lancamento.tipo == 'RECEITA';
-      if (lancamento.status == 'EFETIVADO') {
-        final confirmado = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(receita ? 'Desfazer recebimento?' : 'Desfazer pagamento?'),
-            content: const Text('A movimentação registrada será removida e o lançamento voltará a ficar pendente. O lançamento original será preservado.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Voltar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Confirmar reversão')),
-            ],
-          ),
-        );
-        if (confirmado != true || !mounted) return;
+      final reverter = lancamento.status == 'EFETIVADO';
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(reverter
+              ? (receita ? 'Desfazer recebimento?' : 'Desfazer pagamento?')
+              : (receita ? 'Confirmar recebimento?' : 'Confirmar pagamento?')),
+          content: Text(reverter
+              ? 'A movimentação registrada será removida e o lançamento voltará a ficar pendente. O lançamento original será preservado.'
+              : 'Confirma ${receita ? 'o recebimento' : 'o pagamento'} de "${lancamento.descricao}" no valor de ${_moeda(lancamento.valorPrevisto)}?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Voltar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+              child: Text(reverter ? 'Confirmar reversão'
+                  : (receita ? 'Confirmar recebimento' : 'Confirmar pagamento'))),
+          ],
+        ),
+      );
+      if (confirmado != true || !mounted) return;
+      if (reverter) {
         await _movimentacaoService.reverterEfetivacao(id);
       } else {
         await _movimentacaoService.efetivarRapidamente(id);
@@ -253,7 +266,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
       int receitasPendentes, int despesasPagas, int despesasPendentes})>(
     future: _totais,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
+      if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
         return const LinearProgressIndicator();
       }
       if (snapshot.hasError || !snapshot.hasData) {
@@ -421,6 +434,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     return RefreshIndicator(
       onRefresh: _atualizarPorGesto,
       child: ListView(
+        controller: _rolagem,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
@@ -533,9 +547,10 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
           _resumoSituacao(),
           const SizedBox(height: 12),
           FutureBuilder<List<LancamentoModel>>(
+            key: ValueKey('lista-$_ano-$_mes-$_tipo-$_status'),
             future: _lancamentos,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
+              if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
                 return const Padding(
                   padding: EdgeInsets.all(32),
                   child: Center(child: CircularProgressIndicator()),
@@ -567,7 +582,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               return Column(
                 children: [
                   for (final lancamento in lista) ...[
-                    _linha(lancamento),
+                    KeyedSubtree(key: ValueKey(lancamento.id), child: _linha(lancamento)),
                     const SizedBox(height: 8),
                   ],
                   if (lista.length == _limite && _limite < 500)
