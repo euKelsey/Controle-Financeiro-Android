@@ -89,7 +89,15 @@ void main() {
     expect(t.widget<Checkbox>(caixa(id)).value, false);
     total(t, 'Despesas pendentes', r'R$ 150,00');
     await tocar(t, caixa(id));
+    expect(find.text('Confirmar pagamento?'), findsOneWidget);
+    await tocar(t, find.text('Voltar'));
+    expect(t.widget<Checkbox>(caixa(id)).value, false);
+    expect(await db.query('movimentacao'), isEmpty);
+    expect(notificacoes, 0);
+    await tocar(t, caixa(id));
+    await tocar(t, find.text('Confirmar pagamento'));
     expect(t.widget<Checkbox>(caixa(id)).value, true);
+    expect(t.widget<Checkbox>(caixa(id)).shape, isA<CircleBorder>());
     total(t, 'Despesas pagas', r'R$ 150,00');
     total(t, 'Despesas pendentes', r'R$ 0,00');
     expect((await repo.buscarPorId(id))!.status, 'EFETIVADO');
@@ -120,6 +128,8 @@ void main() {
     final id = await lancar('Salário teste', tipo: 'RECEITA', valor: 500000);
     await abrir(t, escuro: true);
     await tocar(t, caixa(id));
+    expect(find.text('Confirmar recebimento?'), findsOneWidget);
+    await tocar(t, find.text('Confirmar recebimento'));
     total(t, 'Receitas recebidas', r'R$ 5.000,00');
     await tocar(t, caixa(id));
     expect(find.text('Desfazer recebimento?'), findsOneWidget);
@@ -136,6 +146,7 @@ void main() {
     await tocar(t, filtro('PENDENTE'));
     expect(find.text('Cancelada teste'), findsNothing);
     await tocar(t, caixa(id));
+    await tocar(t, find.text('Confirmar pagamento'));
     expect(find.text('Energia teste'), findsNothing);
     total(t, 'Despesas pagas', r'R$ 150,00');
     await tocar(t, filtro('EFETIVADO'));
@@ -181,6 +192,7 @@ void main() {
     """);
     await abrir(t);
     await tocar(t, caixa(id));
+    await tocar(t, find.text('Confirmar pagamento'));
     expect(find.textContaining('Não foi possível alterar a situação:'), findsOneWidget);
     expect(t.widget<Checkbox>(caixa(id)).value, false);
     expect((await repo.buscarPorId(id))!.status, 'PENDENTE');
@@ -188,4 +200,30 @@ void main() {
     total(t, 'Despesas pendentes', r'R$ 150,00');
     await t.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('mantém rolagem ao confirmar pagamento e reversão', (t) async {
+    final id = await lancar('Conta no fim da lista');
+    for (var i = 0; i < 25; i++) {
+      await lancar('Conta adicional $i');
+    }
+    await abrir(t);
+    final lista = find.descendant(of: find.byType(LancamentosScreen),
+      matching: find.byType(ListView));
+    final controller = t.widget<ListView>(lista).controller!;
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await t.pumpAndSettle();
+    await t.ensureVisible(caixa(id));
+    await t.pumpAndSettle();
+    final antes = controller.offset;
+    expect(antes, greaterThan(0));
+    await tocar(t, caixa(id));
+    await tocar(t, find.text('Confirmar pagamento'));
+    expect(controller.offset, closeTo(antes, 2));
+    expect(t.widget<Checkbox>(caixa(id)).value, true);
+    await tocar(t, caixa(id));
+    await tocar(t, find.text('Confirmar reversão'));
+    expect(controller.offset, closeTo(antes, 2));
+    expect(t.widget<Checkbox>(caixa(id)).value, false);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
 }

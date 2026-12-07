@@ -151,8 +151,9 @@ void main() {
       );
 
       final novo = lancamentos.singleWhere((l) => l.descricao == 'Internet teste');
-      expect(novo.status, 'EFETIVADO');
-      expect((await db.query('movimentacao', where: 'lancamento_id = ?', whereArgs: [novo.id])).single['valor'], 7590);
+      expect(novo.status, 'PENDENTE');
+      expect(await db.query('movimentacao', where: 'lancamento_id = ?', whereArgs: [novo.id]), isEmpty);
+      expect(tester.widget<Checkbox>(find.byKey(ValueKey('efetivacao-${novo.id}'))).value, false);
 
       // Cancelar nao exclui o registro, so altera sua situacao.
       final cancelado = await service.cancelarLancamento(cadastrada.id!);

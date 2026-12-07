@@ -464,6 +464,45 @@ class LancamentoRepository {
     );
   }
 
+  // Totais do painel: mesma competência do resumo previsto, inclusive
+  // faturas ainda abertas, sem duplicar parcelas e lançamentos.
+  Future<({int receitasRecebidas, int receitasPendentes,
+      int despesasPagas, int despesasPendentes})> obterTotaisPainel({
+    required int ano, required int mes,
+  }) async {
+    final periodo = CompetenciaService.intervalo(ano: ano, mes: mes);
+    final chave = CompetenciaService.chave(ano: ano, mes: mes);
+    final db = await _obterBanco();
+    final linhas = await db.rawQuery("""
+      WITH itens AS (
+        SELECT l.tipo, l.status, l.valor_previsto,
+          COALESCE((SELECT SUM(m.valor) FROM movimentacao m
+            WHERE m.lancamento_id = l.id), 0) AS realizado
+        FROM lancamento l LEFT JOIN fatura f ON f.id = l.fatura_id
+        WHERE l.status IN ('PENDENTE', 'EFETIVADO')
+          AND ((l.origem <> 'FATURA' AND l.data_prevista >= ? AND l.data_prevista < ?)
+            OR (l.origem = 'FATURA' AND f.mes_referencia = ?))
+        UNION ALL
+        SELECT 'DESPESA', 'PENDENTE', p.valor, 0
+        FROM fatura f JOIN parcela_cartao p ON p.fatura_id = f.id
+        JOIN compra_cartao c ON c.id = p.compra_cartao_id
+        WHERE f.mes_referencia = ? AND c.status = 'ATIVA'
+          AND NOT EXISTS (SELECT 1 FROM lancamento l WHERE l.fatura_id = f.id)
+      )
+      SELECT
+        COALESCE(SUM(CASE WHEN tipo = 'RECEITA' AND status = 'EFETIVADO' THEN realizado ELSE 0 END), 0) AS recebidas,
+        COALESCE(SUM(CASE WHEN tipo = 'RECEITA' AND status = 'PENDENTE' THEN valor_previsto ELSE 0 END), 0) AS a_receber,
+        COALESCE(SUM(CASE WHEN tipo = 'DESPESA' AND status = 'EFETIVADO' THEN realizado ELSE 0 END), 0) AS pagas,
+        COALESCE(SUM(CASE WHEN tipo = 'DESPESA' AND status = 'PENDENTE' THEN valor_previsto ELSE 0 END), 0) AS a_pagar
+      FROM itens
+    """, [periodo.inicio, periodo.fimExclusivo, chave, chave]);
+    final r = linhas.single;
+    return (receitasRecebidas: r['recebidas'] as int,
+      receitasPendentes: r['a_receber'] as int,
+      despesasPagas: r['pagas'] as int,
+      despesasPendentes: r['a_pagar'] as int);
+  }
+
   // Pendências do ciclo financeiro; faturas pelo mês civil de vencimento.
   Future<List<LancamentoModel>> listarVencimentosPorPeriodo({
     required int ano,

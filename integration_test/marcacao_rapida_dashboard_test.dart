@@ -88,6 +88,8 @@ void main() {
     await t.ensureVisible(caixa);
     await t.tap(caixa);
     await t.pumpAndSettle();
+    await t.tap(find.text('Confirmar pagamento'));
+    await t.pumpAndSettle();
     expect(revisao.value, 1);
     expect(noPainel('Vence em $dataVisual'), findsNothing);
     expect(noPainel('Nenhum vencimento pendente neste mês.'), findsOneWidget);

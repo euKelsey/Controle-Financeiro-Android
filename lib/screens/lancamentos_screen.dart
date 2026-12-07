@@ -33,6 +33,13 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
   late final LancamentoService _service;
   late final MovimentacaoService _movimentacaoService;
   final Set<int> _processando = {};
+  final ScrollController _rolagem = ScrollController();
+
+  @override
+  void dispose() {
+    _rolagem.dispose();
+    super.dispose();
+  }
   late Future<({int receitasRecebidas, int receitasPendentes,
       int despesasPagas, int despesasPendentes})> _totais;
   late Future<List<LancamentoModel>> _lancamentos;
@@ -118,7 +125,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
       case 'PENDENTE':
         return 'Pendente';
       case 'EFETIVADO':
-        return 'Efetivado';
+        return 'Pago';
       case 'CANCELADO':
         return 'Cancelado';
       default:
@@ -200,21 +207,27 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     setState(() => _processando.add(id));
     try {
       final receita = lancamento.tipo == 'RECEITA';
-      if (lancamento.status == 'EFETIVADO') {
-        final confirmado = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(receita ? 'Desfazer recebimento?' : 'Desfazer pagamento?'),
-            content: const Text('A movimentação registrada será removida e o lançamento voltará a ficar pendente. O lançamento original será preservado.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Voltar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Confirmar reversão')),
-            ],
-          ),
-        );
-        if (confirmado != true || !mounted) return;
+      final reverter = lancamento.status == 'EFETIVADO';
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(reverter
+              ? (receita ? 'Desfazer recebimento?' : 'Desfazer pagamento?')
+              : (receita ? 'Confirmar recebimento?' : 'Confirmar pagamento?')),
+          content: Text(reverter
+              ? 'A movimentação registrada será removida e o lançamento voltará a ficar pendente. O lançamento original será preservado.'
+              : 'Confirma ${receita ? 'o recebimento' : 'o pagamento'} de "${lancamento.descricao}" no valor de ${_moeda(lancamento.valorPrevisto)}?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Voltar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+              child: Text(reverter ? 'Confirmar reversão'
+                  : (receita ? 'Confirmar recebimento' : 'Confirmar pagamento'))),
+          ],
+        ),
+      );
+      if (confirmado != true || !mounted) return;
+      if (reverter) {
         await _movimentacaoService.reverterEfetivacao(id);
       } else {
         await _movimentacaoService.efetivarRapidamente(id);
@@ -253,7 +266,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
       int receitasPendentes, int despesasPagas, int despesasPendentes})>(
     future: _totais,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
+      if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
         return const LinearProgressIndicator();
       }
       if (snapshot.hasError || !snapshot.hasData) {
@@ -294,6 +307,9 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     final cor = receita
         ? AppTheme.corReceita(context)
         : AppTheme.corDespesa(context);
+    final corSituacao = lancamento.status == 'EFETIVADO'
+        ? AppTheme.corReceita(context)
+        : lancamento.status == 'PENDENTE' ? AppTheme.corAlerta(context) : cores.onSurfaceVariant;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -303,21 +319,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               receita ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
               color: cor,
             ),
-            if (lancamento.origem != 'FATURA' &&
-                lancamento.status != 'CANCELADO' && lancamento.id != null)
-              Tooltip(
-                message: lancamento.status == 'EFETIVADO'
-                    ? (receita ? 'Desfazer recebimento' : 'Desfazer pagamento')
-                    : (receita ? 'Marcar como recebido' : 'Marcar como pago'),
-                child: Checkbox(
-                  key: ValueKey('efetivacao-${lancamento.id}'),
-                  value: lancamento.status == 'EFETIVADO',
-                  onChanged: _processando.contains(lancamento.id)
-                      ? null : (_) => _alternarEfetivacao(lancamento),
-                ),
-              )
-            else
-              const SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,7 +332,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${_data(lancamento.dataPrevista)} · ${lancamento.origem == 'RECORRENCIA' && lancamento.status == 'PENDENTE' ? 'Previsto' : _situacao(lancamento.status)}',
+                    _data(lancamento.dataPrevista),
                     style: TextStyle(color: cores.onSurfaceVariant),
                   ),
                   if (lancamento.origem == 'RECORRENCIA')
@@ -344,10 +346,16 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            Column(
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 104),
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
                   _moeda(lancamento.valorPrevisto),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -356,30 +364,61 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                         ? TextDecoration.lineThrough
                         : null,
                   ),
-                ),
-                if (lancamento.origem != 'FATURA' &&
-                    (lancamento.status == 'PENDENTE' || (lancamento.origem == 'MANUAL' && lancamento.status == 'EFETIVADO')))
-                  PopupMenuButton<String>(
-                    tooltip: 'Ações de ${lancamento.descricao}',
-                    onSelected: (acao) {
-                      if (acao == 'editar') {
-                        _abrirFormulario(lancamento);
-                      } else if (acao == 'encerrar') {
-                        _encerrar(lancamento);
-                      } else if (acao == 'cancelar') {
-                        _cancelarLancamento(lancamento);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'editar', child: Text('Editar')),
-                      const PopupMenuItem(value: 'cancelar', child: Text('Cancelar')),
-                      if (lancamento.origem == 'RECORRENCIA')
-                        const PopupMenuItem(value: 'encerrar', child: Text('Encerrar recorrência')),
-                    ],
-                    icon: const Icon(Icons.more_vert),
                   ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: corSituacao.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(_situacao(lancamento.status),
+                    style: TextStyle(color: corSituacao, fontSize: 11, fontWeight: FontWeight.w600)),
+                ),
               ],
+              ),
             ),
+            if (lancamento.origem != 'FATURA' &&
+                (lancamento.status == 'PENDENTE' || (lancamento.origem == 'MANUAL' && lancamento.status == 'EFETIVADO'))) ...[
+              const SizedBox(width: 4),
+              PopupMenuButton<String>(
+                tooltip: 'Ações de ${lancamento.descricao}',
+                onSelected: (acao) {
+                  if (acao == 'editar') {
+                    _abrirFormulario(lancamento);
+                  } else if (acao == 'encerrar') {
+                    _encerrar(lancamento);
+                  } else if (acao == 'cancelar') {
+                    _cancelarLancamento(lancamento);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'editar', child: Text('Editar')),
+                  const PopupMenuItem(value: 'cancelar', child: Text('Cancelar')),
+                  if (lancamento.origem == 'RECORRENCIA')
+                    const PopupMenuItem(value: 'encerrar', child: Text('Encerrar recorrência')),
+                ],
+                icon: const Icon(Icons.more_vert),
+              ),
+            ],
+            if (lancamento.origem != 'FATURA' &&
+                lancamento.status != 'CANCELADO' && lancamento.id != null) ...[
+              const SizedBox(width: 2),
+              Tooltip(
+                message: lancamento.status == 'EFETIVADO'
+                    ? (receita ? 'Desfazer recebimento' : 'Desfazer pagamento')
+                    : (receita ? 'Marcar como recebido' : 'Marcar como pago'),
+                child: Checkbox(
+                  key: ValueKey('efetivacao-${lancamento.id}'),
+                  value: lancamento.status == 'EFETIVADO',
+                  shape: const CircleBorder(),
+                  activeColor: AppTheme.corReceita(context),
+                  onChanged: _processando.contains(lancamento.id)
+                      ? null : (_) => _alternarEfetivacao(lancamento),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -395,6 +434,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
     return RefreshIndicator(
       onRefresh: _atualizarPorGesto,
       child: ListView(
+        controller: _rolagem,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
@@ -484,7 +524,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                 for (final filtro in const [
                   (valor: 'TODOS', titulo: 'Todos'),
                   (valor: 'PENDENTE', titulo: 'Pendentes'),
-                  (valor: 'EFETIVADO', titulo: 'Efetivados'),
+                  (valor: 'EFETIVADO', titulo: 'Pagos'),
                   (valor: 'CANCELADO', titulo: 'Cancelados'),
                 ])
                   ChoiceChip(
@@ -507,9 +547,10 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
           _resumoSituacao(),
           const SizedBox(height: 12),
           FutureBuilder<List<LancamentoModel>>(
+            key: ValueKey('lista-$_ano-$_mes-$_tipo-$_status'),
             future: _lancamentos,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
+              if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
                 return const Padding(
                   padding: EdgeInsets.all(32),
                   child: Center(child: CircularProgressIndicator()),
@@ -541,7 +582,7 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               return Column(
                 children: [
                   for (final lancamento in lista) ...[
-                    _linha(lancamento),
+                    KeyedSubtree(key: ValueKey(lancamento.id), child: _linha(lancamento)),
                     const SizedBox(height: 8),
                   ],
                   if (lista.length == _limite && _limite < 500)

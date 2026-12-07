@@ -83,6 +83,9 @@ class _DashboardAnualViewState extends State<DashboardAnualView> {
   @override
   Widget build(BuildContext context) {
     final hoje = CompetenciaService.atual();
+    final inicio = CompetenciaService.intervalo(ano: _ano, mes: 1).inicio;
+    final fim = DateTime.parse(CompetenciaService.intervalo(ano: _ano, mes: 12).fimExclusivo).subtract(const Duration(days: 1));
+    String data(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
     final cores = Theme.of(context).colorScheme;
     final receita = AppTheme.corReceita(context);
     final despesa = AppTheme.corDespesa(context);
@@ -108,7 +111,7 @@ class _DashboardAnualViewState extends State<DashboardAnualView> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              '10/01/$_ano a 09/01/${_ano + 1}',
+              '${data(DateTime.parse(inicio))} a ${data(fim)}',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),

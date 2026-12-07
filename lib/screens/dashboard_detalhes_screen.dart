@@ -63,12 +63,9 @@ class _DashboardDetalhesScreenState extends State<DashboardDetalhesScreen> {
   }
 
   String _situacao(DetalheFinanceiroMensal item) {
-    if (item.origem == 'RECORRENCIA' && item.status == 'PENDENTE') {
-      return 'Previsto';
-    }
     switch (item.status) {
       case 'EFETIVADO':
-        return 'Efetivado';
+        return 'Pago';
       case 'PENDENTE':
         return 'Pendente';
       case 'ABERTA':

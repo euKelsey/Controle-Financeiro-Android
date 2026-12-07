@@ -1,16 +1,29 @@
 /// Regra de competência dos lançamentos comuns.
 /// Faturas de cartão continuam usando sua competência própria.
 class CompetenciaService {
-  static const int diaInicio = 10;
+  static const int diaPadrao = 10;
+  static const String chavePreferencia = 'dia_inicio_competencia';
+  static int _diaInicio = diaPadrao;
+  static int get diaInicio => _diaInicio;
+
+  static void configurar(int dia) {
+    if (dia < 1 || dia > 31) throw ArgumentError('Dia inválido.');
+    _diaInicio = dia;
+  }
+
+  static DateTime _inicio(int ano, int mes) {
+    final ultimo = DateTime.utc(ano, mes + 1, 0).day;
+    return DateTime.utc(ano, mes, diaInicio > ultimo ? ultimo : diaInicio);
+  }
 
   const CompetenciaService._();
 
   /// Retorna a competência correspondente à data civil informada.
-  /// Ex.: 09/12/2026 pertence a novembro; 10/12/2026, a dezembro.
+  /// Com o dia padrão 10, 09/12/2026 pertence a novembro; 10/12/2026, a dezembro.
   static ({int ano, int mes}) porData(DateTime data) {
     final referencia = DateTime.utc(
       data.year,
-      data.month - (data.day < diaInicio ? 1 : 0),
+      data.month - (data.day < _inicio(data.year, data.month).day ? 1 : 0),
     );
     _validarPeriodo(referencia.year, referencia.month);
     return (ano: referencia.year, mes: referencia.month);
@@ -25,8 +38,8 @@ class CompetenciaService {
     required int mes,
   }) {
     _validarPeriodo(ano, mes);
-    final inicio = DateTime.utc(ano, mes, diaInicio);
-    final fim = DateTime.utc(ano, mes + 1, diaInicio);
+    final inicio = _inicio(ano, mes);
+    final fim = _inicio(ano, mes + 1);
     return (inicio: _iso(inicio), fimExclusivo: _iso(fim));
   }
 

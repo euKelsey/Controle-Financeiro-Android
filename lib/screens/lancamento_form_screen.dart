@@ -157,7 +157,7 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
           dataPrevista: _dataIso(_data.text),
           categoriaId: _categoriaId,
           observacao: _observacao.text.trim(),
-          registroDireto: true,
+          registroDireto: false,
         );
       } else {
         await widget.service.atualizarLancamento(

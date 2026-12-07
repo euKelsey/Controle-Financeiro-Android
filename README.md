@@ -1,21 +1,21 @@
 # Controle Financeiro Android
 
-![Versão](https://img.shields.io/badge/versão-1.0.2-success?style=flat-square)
+![Versão](https://img.shields.io/badge/versão-1.0.3-success?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-027DFD?style=flat-square&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-17638B?style=flat-square&logo=sqlite&logoColor=white)
 
 Aplicativo pessoal de gerenciamento financeiro para Android, desenvolvido para organizar receitas, despesas, cartões de crédito e faturas, com acompanhamento mensal e anual.
 
-**Status:** versão 1.0.2 publicada em 01/12/2026, com 252 testes automatizados aprovados. Validação prática da atualização no dispositivo físico pendente.
+**Status:** versão 1.0.3 (build 8) homologada em 07/12/2026 no Galaxy S25 FE, com 264 testes automatizados aprovados. Publicação do APK oficial pendente.
 
 ## Download e instalação
 
-[**Baixar APK da versão 1.0.2**](https://github.com/euKelsey/Controle-Financeiro-Android/releases/download/v1.0.2/Controle-Financeiro-Android-v1.0.2.apk) · [Notas da versão](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.2)
+[**Baixar APK da versão 1.0.2 (última release publicada)**](https://github.com/euKelsey/Controle-Financeiro-Android/releases/download/v1.0.2/Controle-Financeiro-Android-v1.0.2.apk) · [Notas da versão](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.2)
 
 - APK release assinado digitalmente (52,59 MB).
 - Baixe o arquivo no dispositivo Android e autorize a instalação pelo aplicativo de origem, se solicitado pelo sistema.
-- Os dados são armazenados localmente. A versão 1.0.2 inclui backup e restauração manual em JSON; os arquivos não são criptografados. Mantenha-os em local privado. Não desinstale o aplicativo para atualizar, pois isso pode apagar os dados.
+- Os dados são armazenados localmente. O aplicativo inclui backup e restauração manual em JSON; os arquivos não são criptografados. Mantenha-os em local privado. Não desinstale o aplicativo para atualizar, pois isso pode apagar os dados.
 
 ## Funcionalidades
 
@@ -23,14 +23,16 @@ Aplicativo pessoal de gerenciamento financeiro para Android, desenvolvido para o
 - Cadastro e gerenciamento de receitas, despesas e cartões de crédito.
 - Compras no cartão, edição e cancelamento de compras e acompanhamento de faturas.
 - Lançamentos fixos e recorrentes, com duração definida ou indeterminada.
-- Dashboard mensal e anual com previsão dos 12 meses.
+- Dashboard inicial com saldo previsto e realizado, receitas e despesas, comprometimento da renda e vencimentos pendentes.
+- Detalhamento mensal e planejamento anual em página dedicada.
 - Gráfico interativo de receitas e despesas e detalhamento mensal.
 - Vencimentos filtrados pelo mês selecionado.
 - Detalhamento de receitas, despesas e compras por cartão em telas dedicadas.
 - Limite disponível calculado considerando compras ainda não pagas.
 - Backup e restauração manual dos dados, com validação e transação SQLite.
-- Competência financeira do dia 10 ao dia 9 do mês seguinte; faturas mantêm seu próprio ciclo.
-- Marcação rápida de pagamentos e recebimentos, reversão confirmada e filtros de situação.
+- Competência financeira configurável na aba Mais (dias 1 a 31; padrão 10); em meses curtos utiliza-se o último dia. Faturas mantêm seu próprio ciclo.
+- Novos lançamentos manuais iniciam pendentes; marcador circular, etiquetas Pago/Pendente e filtros de situação.
+- Confirmação de pagamentos, recebimentos e reversões, mantendo a posição da lista durante a atualização.
 - Temas claro e escuro, calendários em português e datas padronizadas.
 
 ## Arquitetura
@@ -61,15 +63,17 @@ flutter run
 
 ## Qualidade e testes
 
-Resultados da regressão final da v1.0.2:
+Resultados da regressão final da v1.0.3:
 
 | Suite | Testes aprovados |
 |---|---:|
-| Unitários e de interface | 121 |
-| Integração | 131 |
-| Total | 252 |
+| Unitários e de interface | 132 |
+| Integração | 132 |
+| Total | 264 |
 
-Análise estática sem erros ou avisos de nível warning.
+Análise estática sem erros ou avisos de nível warning; 55 ocorrências informativas registradas.
+
+Homologação no Galaxy S25 FE: competência configurável, nova dashboard, backup/restauração, marcação e reversão de pagamentos, alinhamento dos cards e preservação da rolagem.
 
 ```bash
 flutter analyze
@@ -83,8 +87,8 @@ Consulte o [histórico de alterações](CHANGELOG.md).
 
 ## Próximos passos
 
-- Validação prática da versão 1.0.2 no dispositivo físico.
-- Proteção dos backups e reforço da preservação de dados em atualizações na versão 1.0.3.
+- Backup e restauração homologados; nenhuma alteração adicional prevista nesta versão.
+- Avaliação futura da proteção dos backups, sem compromisso de implementação nesta versão.
 - Revisão de dependências, arquitetura, segurança e desempenho.
 - Avaliação futura de uma versão para iOS.
 

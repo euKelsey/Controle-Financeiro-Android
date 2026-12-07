@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'dashboard_screen.dart';
+import 'visao_geral_screen.dart';
+import '../services/competencia_service.dart';
 import 'lancamentos_screen.dart';
 import 'cartoes_screen.dart';
 import 'mais_screen.dart';
@@ -99,9 +101,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   List<Widget> get _paginas => [
     widget.dashboardBuilder?.call(_revisaoDados) ??
-        DashboardScreen(revisaoDados: _revisaoDados, iniciarAnual: true),
+        VisaoGeralScreen(revisaoDados: _revisaoDados),
     widget.lancamentosBuilder?.call(_revisaoDados) ??
         LancamentosScreen(
+          key: ValueKey(CompetenciaService.diaInicio),
           revisaoDados: _revisaoDados,
           onDadosAlterados: _atualizarAposRestauracao,
         ),
@@ -109,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         CartoesScreen(revisaoDados: _revisaoDados),
     MaisScreen(
       onDadosRestaurados: _atualizarAposRestauracao,
+      onCompetenciaAlterada: _atualizarAposRestauracao,
       backupService: widget.backupService,
       selecionarBackup: widget.selecionarBackup,
     ),
