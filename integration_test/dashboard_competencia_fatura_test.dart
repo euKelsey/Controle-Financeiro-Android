@@ -65,12 +65,24 @@ void main() {
         expect((await lancamentos.obterResumoMensal(ano: 2027, mes: 1)).despesas, 0);
       }
       await conferir();
+      final aberto = await lancamentos.obterTotaisPainel(ano: 2026, mes: 12);
+      expect(aberto.despesasPendentes, 50000);
+      expect(aberto.despesasPagas, 0);
       expect((await db.query('lancamento')).length, 1);
       final fechamento = await service.atualizarFaturasAutomaticamente(dataReferencia: '2026-12-25');
       expect(fechamento.lancamentosGerados, 1);
       await conferir();
+      final fechado = await lancamentos.obterTotaisPainel(ano: 2026, mes: 12);
+      expect(fechado.despesasPendentes, 50000);
+      expect(fechado.despesasPagas, 0);
       await service.pagarFatura(faturaId: fatura, dataPagamento: '2027-01-05', forma: 'PIX');
       await conferir();
+      final pago = await lancamentos.obterTotaisPainel(ano: 2026, mes: 12);
+      expect(pago.despesasPendentes, 10000);
+      expect(pago.despesasPagas, 40000);
+      final janeiro = await lancamentos.obterTotaisPainel(ano: 2027, mes: 1);
+      expect(janeiro.despesasPagas, 0);
+      expect(janeiro.despesasPendentes, 0);
       expect((await db.query('lancamento')).length, 2);
       expect((await db.query('movimentacao')).length, 1);
       expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);

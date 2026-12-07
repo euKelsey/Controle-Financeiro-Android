@@ -13,14 +13,16 @@ typedef _Painel = ({_Resumo resumo, _Totais totais, List<DetalheFinanceiroMensal
 
 class VisaoGeralScreen extends StatefulWidget {
   final int revisaoDados;
-  const VisaoGeralScreen({super.key, required this.revisaoDados});
+  final LancamentoRepository? repository;
+  final DashboardService? service;
+  const VisaoGeralScreen({super.key, required this.revisaoDados, this.repository, this.service});
   @override
   State<VisaoGeralScreen> createState() => _VisaoGeralScreenState();
 }
 
 class _VisaoGeralScreenState extends State<VisaoGeralScreen> {
-  final _repo = LancamentoRepository();
-  late final _service = DashboardService(_repo,
+  late final _repo = widget.repository ?? LancamentoRepository();
+  late final _service = widget.service ?? DashboardService(_repo,
     faturaRepository: FaturaRepository(), recorrencias: RecorrenciaRepository());
   late Future<_Painel> _consulta;
   @override
