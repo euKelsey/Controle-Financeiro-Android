@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 1.0.3 — Em desenvolvimento (build 4)
+
+- MEL-009: competência financeira configurável, dias 1 a 31.
+- MEL-010: visão geral inicial e planejamento anual em página dedicada.
+- Schema SQLite e identificação Android mantidos.
+- Testes e assinatura da nova versão ainda pendentes.
+- Atualização 1.0.1 → 1.0.2 validada pelo usuário no aparelho, sem perda dos dados.
+- Proteção dos backups adiada.
+
 ## 1.0.2 — 01/12/2026 (build 3)
 
 ### Melhorias

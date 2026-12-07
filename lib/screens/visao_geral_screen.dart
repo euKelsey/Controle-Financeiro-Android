@@ -4,13 +4,12 @@ import '../services/dashboard_service.dart';
 import '../repositories/lancamento_repository.dart';
 import '../repositories/fatura_repository.dart';
 import '../repositories/recorrencia_repository.dart';
-import '../models/lancamento_model.dart';
 import '../theme/app_theme.dart';
 import 'dashboard_screen.dart';
 
 typedef _Resumo = ({int receitas, int despesas, int saldoPrevisto});
 typedef _Totais = ({int receitasRecebidas, int receitasPendentes, int despesasPagas, int despesasPendentes});
-typedef _Painel = ({_Resumo resumo, _Totais totais, List<LancamentoModel> vencimentos});
+typedef _Painel = ({_Resumo resumo, _Totais totais, List<DetalheFinanceiroMensal> vencimentos});
 
 class VisaoGeralScreen extends StatefulWidget {
   final int revisaoDados;
@@ -34,9 +33,9 @@ class _VisaoGeralScreenState extends State<VisaoGeralScreen> {
   Future<_Painel> _carregar() async {
     final p = CompetenciaService.atual();
     final resumo = await _service.obterResumoMensal(ano: p.ano, mes: p.mes);
-    final totais = await _repo.obterTotaisSituacao(ano: p.ano, mes: p.mes);
-    final vencimentos = await _service.listarVencimentosMes(ano: p.ano, mes: p.mes, limite: 50);
-    return (resumo: resumo, totais: totais, vencimentos: vencimentos.where((l) => l.tipo == 'DESPESA').take(3).toList());
+    final totais = await _repo.obterTotaisPainel(ano: p.ano, mes: p.mes);
+    final vencimentos = await _service.listarDetalhesDespesas(ano: p.ano, mes: p.mes);
+    return (resumo: resumo, totais: totais, vencimentos: vencimentos.where((l) => !['EFETIVADO', 'PAGA', 'CANCELADO', 'CANCELADA'].contains(l.status)).take(3).toList());
   }
   Future<void> _atualizar() async {
     setState(() => _consulta = _carregar());
@@ -129,8 +128,8 @@ class _VisaoGeralScreenState extends State<VisaoGeralScreen> {
             Text('Vencimentos pendentes do período', style: Theme.of(context).textTheme.titleMedium),
             if (dados.vencimentos.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Nenhuma despesa pendente.')),
             for (final l in dados.vencimentos) Card(child: ListTile(
-              title: Text(l.descricao), subtitle: Text(_data(DateTime.parse(l.dataPrevista))),
-              trailing: Text(_moeda(l.valorPrevisto), style: TextStyle(color: despesa)),
+              title: Text(l.descricao), subtitle: Text(_data(DateTime.parse(l.data))),
+              trailing: Text(_moeda(l.valor), style: TextStyle(color: despesa)),
             )),
           ]);
         }),
