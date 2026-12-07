@@ -3,6 +3,28 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/services/competencia_service.dart';
 
 void main() {
+  group('Competência configurável', () {
+    tearDown(() => CompetenciaService.configurar(10));
+    test('dia 1 usa mês civil e horizonte termina em dezembro', () {
+      CompetenciaService.configurar(1);
+      expect(CompetenciaService.porData(DateTime(2026, 12, 1)), (ano: 2026, mes: 12));
+      expect(CompetenciaService.intervalo(ano: 2026, mes: 12),
+        (inicio: '2026-12-01', fimExclusivo: '2027-01-01'));
+      expect(CompetenciaService.horizonteAnual(2026), DateTime(2026, 12, 31));
+    });
+    test('dia 31 respeita fevereiro e mantém períodos consecutivos', () {
+      CompetenciaService.configurar(31);
+      expect(CompetenciaService.intervalo(ano: 2026, mes: 2),
+        (inicio: '2026-02-28', fimExclusivo: '2026-03-31'));
+      expect(CompetenciaService.porData(DateTime(2026, 2, 28)), (ano: 2026, mes: 2));
+      expect(CompetenciaService.porData(DateTime(2026, 2, 27)), (ano: 2026, mes: 1));
+      expect(CompetenciaService.intervalo(ano: 2024, mes: 2).inicio, '2024-02-29');
+    });
+    test('rejeita dias fora do intervalo', () {
+      expect(() => CompetenciaService.configurar(0), throwsArgumentError);
+      expect(() => CompetenciaService.configurar(32), throwsArgumentError);
+    });
+  });
   group('CompetenciaService - datas', () {
     final casos = <(String, int, int)>[
       ('2026-11-30', 2026, 11),
