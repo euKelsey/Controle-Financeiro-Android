@@ -333,10 +333,16 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            Column(
+            SizedBox(
+              width: 104,
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
                   _moeda(lancamento.valorPrevisto),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -345,8 +351,9 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                         ? TextDecoration.lineThrough
                         : null,
                   ),
+                  ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
@@ -357,7 +364,8 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                     style: TextStyle(color: corSituacao, fontSize: 11, fontWeight: FontWeight.w600)),
                 ),
                 if (lancamento.origem != 'FATURA' &&
-                    (lancamento.status == 'PENDENTE' || (lancamento.origem == 'MANUAL' && lancamento.status == 'EFETIVADO')))
+                    (lancamento.status == 'PENDENTE' || (lancamento.origem == 'MANUAL' && lancamento.status == 'EFETIVADO'))) ...[
+                  const SizedBox(height: 6),
                   PopupMenuButton<String>(
                     tooltip: 'Ações de ${lancamento.descricao}',
                     onSelected: (acao) {
@@ -377,10 +385,13 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                     ],
                     icon: const Icon(Icons.more_vert),
                   ),
+                ],
               ],
+              ),
             ),
             if (lancamento.origem != 'FATURA' &&
-                lancamento.status != 'CANCELADO' && lancamento.id != null)
+                lancamento.status != 'CANCELADO' && lancamento.id != null) ...[
+              const SizedBox(width: 16),
               Tooltip(
                 message: lancamento.status == 'EFETIVADO'
                     ? (receita ? 'Desfazer recebimento' : 'Desfazer pagamento')
@@ -393,7 +404,8 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                   onChanged: _processando.contains(lancamento.id)
                       ? null : (_) => _alternarEfetivacao(lancamento),
                 ),
-              )
+              ),
+            ],
           ],
         ),
       ),
