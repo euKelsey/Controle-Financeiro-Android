@@ -1,12 +1,15 @@
 # Histórico de alterações
 
-## 1.0.3 — Em desenvolvimento (build 4)
+## 1.0.3 — 07/12/2026 (build 8, homologada)
 
 - MEL-009: competência financeira configurável, dias 1 a 31.
 - MEL-010: visão geral inicial e planejamento anual em página dedicada.
 - MEL-011: novos lançamentos manuais iniciam pendentes; marcador circular, status Pago, confirmação de pagamento/recebimento e reversão, preservação da rolagem durante atualização.
 - Schema SQLite e identificação Android mantidos.
-- Testes e assinatura da nova versão ainda pendentes.
+- 264 testes aprovados na regressão final (132 unitários/widgets e 132 de integração).
+- Análise estática: zero erros e warnings; 55 ocorrências informativas.
+- Homologação final no Galaxy S25 FE concluída pelo usuário, incluindo confirmação de pagamento e reversão e preservação da posição da lista.
+- Publicação do APK oficial e verificação do hash do arquivo publicado pendentes.
 - Atualização 1.0.1 → 1.0.2 validada pelo usuário no aparelho, sem perda dos dados.
 - Backup e restauração da versão de homologação validados pelo usuário no Galaxy S25 FE; alterações de backup fora do escopo atual.
 
@@ -35,7 +38,7 @@
 - 108 testes automatizados aprovados na release.
 - APK assinado disponível na [release v1.0.1](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.1).
 
-## Planejamento 1.0.3
+## Planejamento futuro
 
-- Proteção dos backups e reforço da preservação de dados em atualizações.
+- Avaliação da proteção dos backups; backup e restauração atuais homologados, sem mudanças adicionais nesta versão.
 - Modernização de dependências e ferramentas, revisão de arquitetura, segurança e testes.
