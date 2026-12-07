@@ -333,8 +333,8 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            SizedBox(
-              width: 104,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 104),
               child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -363,35 +363,35 @@ class _LancamentosScreenState extends State<LancamentosScreen> {
                   child: Text(_situacao(lancamento.status),
                     style: TextStyle(color: corSituacao, fontSize: 11, fontWeight: FontWeight.w600)),
                 ),
-                if (lancamento.origem != 'FATURA' &&
-                    (lancamento.status == 'PENDENTE' || (lancamento.origem == 'MANUAL' && lancamento.status == 'EFETIVADO'))) ...[
-                  const SizedBox(height: 6),
-                  PopupMenuButton<String>(
-                    tooltip: 'Ações de ${lancamento.descricao}',
-                    onSelected: (acao) {
-                      if (acao == 'editar') {
-                        _abrirFormulario(lancamento);
-                      } else if (acao == 'encerrar') {
-                        _encerrar(lancamento);
-                      } else if (acao == 'cancelar') {
-                        _cancelarLancamento(lancamento);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'editar', child: Text('Editar')),
-                      const PopupMenuItem(value: 'cancelar', child: Text('Cancelar')),
-                      if (lancamento.origem == 'RECORRENCIA')
-                        const PopupMenuItem(value: 'encerrar', child: Text('Encerrar recorrência')),
-                    ],
-                    icon: const Icon(Icons.more_vert),
-                  ),
-                ],
               ],
               ),
             ),
             if (lancamento.origem != 'FATURA' &&
+                (lancamento.status == 'PENDENTE' || (lancamento.origem == 'MANUAL' && lancamento.status == 'EFETIVADO'))) ...[
+              const SizedBox(width: 4),
+              PopupMenuButton<String>(
+                tooltip: 'Ações de ${lancamento.descricao}',
+                onSelected: (acao) {
+                  if (acao == 'editar') {
+                    _abrirFormulario(lancamento);
+                  } else if (acao == 'encerrar') {
+                    _encerrar(lancamento);
+                  } else if (acao == 'cancelar') {
+                    _cancelarLancamento(lancamento);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'editar', child: Text('Editar')),
+                  const PopupMenuItem(value: 'cancelar', child: Text('Cancelar')),
+                  if (lancamento.origem == 'RECORRENCIA')
+                    const PopupMenuItem(value: 'encerrar', child: Text('Encerrar recorrência')),
+                ],
+                icon: const Icon(Icons.more_vert),
+              ),
+            ],
+            if (lancamento.origem != 'FATURA' &&
                 lancamento.status != 'CANCELADO' && lancamento.id != null) ...[
-              const SizedBox(width: 16),
+              const SizedBox(width: 2),
               Tooltip(
                 message: lancamento.status == 'EFETIVADO'
                     ? (receita ? 'Desfazer recebimento' : 'Desfazer pagamento')
