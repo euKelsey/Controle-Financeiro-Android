@@ -7,13 +7,13 @@
 
 Aplicativo pessoal de gerenciamento financeiro para Android, desenvolvido para organizar receitas, despesas, cartões de crédito e faturas, com acompanhamento mensal e anual.
 
-**Status:** versão 1.0.3 (build 8) homologada em 07/12/2026 no Galaxy S25 FE, com 264 testes automatizados aprovados. Publicação do APK oficial pendente.
+**Status:** versão 1.0.3 (build 8) homologada em 07/12/2026 no Galaxy S25 FE, com 264 testes automatizados aprovados. APK oficial publicado no GitHub em 07/12/2026.
 
 ## Download e instalação
 
-[**Baixar APK da versão 1.0.2 (última release publicada)**](https://github.com/euKelsey/Controle-Financeiro-Android/releases/download/v1.0.2/Controle-Financeiro-Android-v1.0.2.apk) · [Notas da versão](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.2)
+[**Baixar APK da versão 1.0.3**](https://github.com/euKelsey/Controle-Financeiro-Android/releases/download/v1.0.3/Controle-Financeiro-Android-v1.0.3.apk) · [Notas da versão](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.3) · [Versões anteriores](https://github.com/euKelsey/Controle-Financeiro-Android/releases)
 
-- APK release assinado digitalmente (52,59 MB).
+- APK release assinado digitalmente (52,7 MiB; 55.261.401 bytes). SHA-256 conferido com o digest informado pelo GitHub.
 - Baixe o arquivo no dispositivo Android e autorize a instalação pelo aplicativo de origem, se solicitado pelo sistema.
 - Os dados são armazenados localmente. O aplicativo inclui backup e restauração manual em JSON; os arquivos não são criptografados. Mantenha-os em local privado. Não desinstale o aplicativo para atualizar, pois isso pode apagar os dados.
 

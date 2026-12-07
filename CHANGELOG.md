@@ -11,7 +11,7 @@
 - Homologação final no Galaxy S25 FE concluída pelo usuário, incluindo confirmação de pagamento e reversão e preservação da posição da lista.
 - APK release (52,7 MB) compilado localmente; assinatura APK v2 verificada com sucesso (RSA 2048 bits).
 - SHA-256 do APK local: `ed2090114c5f0638ed88b6d7d042f7b00c523039a36575dfef2b9d4986577548`.
-- Publicação do APK oficial e verificação do hash do arquivo publicado pendentes.
+- APK oficial publicado na [release v1.0.3](https://github.com/euKelsey/Controle-Financeiro-Android/releases/tag/v1.0.3) em 07/12/2026; digest SHA-256 informado pelo GitHub coincide com o hash local (55.261.401 bytes).
 - Atualização 1.0.1 → 1.0.2 validada pelo usuário no aparelho, sem perda dos dados.
 - Backup e restauração da versão de homologação validados pelo usuário no Galaxy S25 FE; alterações de backup fora do escopo atual.
 
